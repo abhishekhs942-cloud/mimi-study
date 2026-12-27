@@ -4,6 +4,7 @@
   "private": true,
   "description": "StudyDuo standalone Android app for Abhishek & Riya",
   "dependencies": {
+    "@capacitor/app": "^6.0.0",
     "@capacitor/core": "^6.2.0",
     "@capacitor/android": "^6.2.0"
   },
