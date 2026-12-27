@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>StudyDuo — Abhishek &amp; Riya</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="vendor/tailwind.js"></script>
+  <script src="vendor/lucide.min.js"></script>
+  <script src="vendor/confetti.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet" />
@@ -1215,10 +1215,12 @@
         <button id="pdfZoomOutBtn" type="button" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white font-extrabold text-sm" title="Zoom Out">−</button>
         <button id="pdfZoomResetBtn" type="button" class="px-2 h-8 rounded-xl bg-blue-500/25 border border-blue-400/35 text-blue-200 font-game text-[11px] font-bold" title="Reset Zoom">100%</button>
         <button id="pdfZoomInBtn" type="button" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white font-extrabold text-sm" title="Zoom In">+</button>
+        <button id="pdfFsBtn" type="button" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm" title="Full Screen">⛶</button>
       </div>
     </div>
 
     <!-- Center-Focused Pinch-to-Zoom Scrollable Stage -->
+    <button id="pdfExitFsBtn" type="button" class="hidden fixed top-3 right-3 z-50 px-3 py-1.5 rounded-full bg-black/75 border border-white/25 text-white font-game text-xs font-bold shadow-xl">✕ Exit Fullscreen</button>
     <div id="pdfStageScroll" class="relative flex-1 w-full overflow-auto bg-[#0b0e18]" style="touch-action: pan-x pan-y pinch-zoom;">
       <div id="pdfViewerLoader" class="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 text-slate-300 pointer-events-none bg-[#0b0e18]/85">
         <div class="w-8 h-8 rounded-full border-4 border-pink-400/30 border-t-pink-400 animate-spin"></div>
@@ -1883,7 +1885,7 @@
       return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
-    // ===================== HEART LOCK WHEEL PICKER (03 JUL 2026) =====================
+    // ===================== HEART LOCK WHEEL PICKER =====================
     const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
     const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
     const YEARS = Array.from({ length: 11 }, (_, i) => 2020 + i);
@@ -1990,8 +1992,8 @@
 
 
 
-    document.getElementById('unlockHeartBtn').addEventListener('click', () => {
-      const ok = dial.day === 3 && dial.month === 6 && dial.year === 2026;
+    document.getElementById('unlockHeartBtn').addEventListener('click', async () => {
+      const ok = (await sha(dial.year+'-'+dial.month+'-'+dial.day)) === '53f4e7c6227a2b9fcb6eb3b8f482632023f56d50e132f62c1c353a554b1bf067';
       const bodyWrap = document.getElementById('heartBodyWrap');
       const shackle = document.getElementById('heartShackle');
       const fb = document.getElementById('loginFeedback');
@@ -2003,7 +2005,7 @@
           confetti({ particleCount: 70, spread: 70, origin: { y: 0.55 }, colors: ['#ec4899', '#3b82f6', '#fbbf24', '#34d399'] });
         }
         setTimeout(() => {
-          state.unlocked = true;
+          state.unlockedUntil = Date.now() + 86400000; state.deviceOwner = state.deviceOwner || state.activePlayer; applyOwner();
           saveState();
           document.getElementById('loginScreen').classList.add('hidden');
           document.getElementById('appShell').classList.remove('hidden');
@@ -2141,7 +2143,7 @@
       state.players[state.activePlayer].xp += 5;
       saveState();
       const rect = e.currentTarget.getBoundingClientRect();
-      spawnFloatingHearts(rect.left + rect.width / 2, rect.top, 6);
+      spawnFloatingHearts(rect.left + rect.width / 2, rect.top, 6); broadcastLivePresence();
       renderHudAndLobby();
     });
 
@@ -2170,8 +2172,7 @@
           state.dailyDone[id] = !was;
           if (!was) {
             sfxWin();
-            addReward(25, 10);
-            showToast('Quest cleared! +25 XP • +10 💎');
+            once('q'+state.lastDailyResetDate+id, 25, 10, 'Quest cleared! +25 XP • +10 💎'); bumpStreak();
           } else {
             sfxClick();
             saveState();
@@ -2192,8 +2193,8 @@
     // Couple Pacts
     function renderCouplePacts(sscDone, bcomDone, dailyDone) {
       const pacts = [
-        { id: 'p1', icon: '🎬', title: 'Finish 1 Lecture', ready: (sscDone + bcomDone) >= 1, reward: 50 },
-        { id: 'p2', icon: '⏱️', title: '15m Focus Sprint', ready: state.focusMins >= 15, reward: 75 },
+        { id: 'p1', icon: '🎬', title: 'Finish 1 Lecture', ready: (sscDone + bcomDone) > state.dayBase.lec, reward: 50 },
+        { id: 'p2', icon: '⏱️', title: '15m Focus Sprint', ready: state.focusMins - state.dayBase.focus >= 15, reward: 75 },
         { id: 'p3', icon: '⚔️', title: '3 Daily Quests', ready: dailyDone >= 3, reward: 100 }
       ];
       const box = document.getElementById('couplePactList');
@@ -2257,7 +2258,7 @@
       state.hearts += 1;
       saveState();
       renderHudAndLobby();
-      showToast('Note pinned to Love Wall 💌');
+      renderLoveWall(); broadcastLivePresence(); showToast('Note pinned to Love Wall 💌');
     });
 
     // ===================== SSC VIDEOS (70) =====================
@@ -2325,8 +2326,7 @@
           state.completedSsc[id] = !was;
           if (!was) {
             sfxWin();
-            addReward(30, 10);
-            showToast('Lecture cleared! +30 XP');
+            once('s'+id, 30, 10, 'Lecture cleared! +30 XP');
           } else {
             sfxClick();
             saveState();
@@ -2872,8 +2872,7 @@
           state.completedBcom[id] = !was;
           if (!was) {
             sfxWin();
-            addReward(30, 10);
-            showToast('B.Com cleared! +30 XP');
+            once('b'+id, 30, 10, 'B.Com cleared! +30 XP');
           } else {
             sfxClick();
             saveState();
@@ -3058,9 +3057,10 @@
       }
       tRunning = true;
       renderTimer();
+      const endTime = Date.now() + tRem * 1000;
       tInt = setInterval(() => {
+        tRem = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
         if (tRem > 0) {
-          tRem -= 1;
           renderTimer();
         } else {
           clearInterval(tInt);
@@ -3237,8 +3237,9 @@
       sfxClick();
       document.getElementById('syncModal').classList.remove('hidden');
     });
-    // ===================== LIVE ONLINE STATUS & ACTIVITY (COUPLE CODE: "I love you") =====================
-    const COUPLE_SECRET_CODE = 'I love you';
+    // ===================== LIVE ONLINE STATUS & ACTIVITY =====================
+    const CODE_HASH = 'e4ad93ca07acb8d908a3aa41e920ea4f4ef4f26e7f86cf8291c5db289780a5ae';
+    const codeOk = async v => (await sha(String(v).toLowerCase().replace(/\s+/g,''))) === CODE_HASH;
     let livePeer = null;
     let liveConn = null;
     let liveReconnectTimer = null;
@@ -3313,7 +3314,7 @@
       if (window.Peer) return Promise.resolve(window.Peer);
       return new Promise((resolve, reject) => {
         const sc = document.createElement('script');
-        sc.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+        sc.src = 'vendor/peerjs.min.js';
         sc.onload = () => resolve(window.Peer);
         sc.onerror = () => reject(new Error('PeerJS load failed'));
         document.head.appendChild(sc);
@@ -3331,7 +3332,7 @@
           mood: state.players[me].mood,
           xp: state.players[me].xp,
           hearts: state.hearts,
-          loveNotes: (state.loveNotes || []).slice(-12)
+          loveNotes: (state.loveNotes || []).slice(0, 12)
         });
       } catch (_) {}
     }
@@ -3353,6 +3354,7 @@
           return;
         }
         if (data.type !== 'presence') return;
+        data = JSON.parse(JSON.stringify(data), safe);
         const p = data.player === 'riya' ? 'riya' : 'abhishek';
         livePartnerState.online = true;
         livePartnerState.activity = data.activity || 'Studying';
@@ -3362,7 +3364,7 @@
         if (typeof data.hearts === 'number') state.hearts = Math.max(state.hearts, data.hearts);
         if (Array.isArray(data.loveNotes)) {
           const seen = new Set(state.loveNotes.map(n => n.id));
-          data.loveNotes.forEach(n => { if (n && n.id && !seen.has(n.id)) state.loveNotes.push(n); });
+          mergeNotes(data.loveNotes);
         }
         saveState();
         renderHudAndLobby();
@@ -3395,8 +3397,8 @@
       }
       const me = state.activePlayer === 'riya' ? 'riya' : 'abhishek';
       const partner = me === 'abhishek' ? 'riya' : 'abhishek';
-      const myPeerId = 'studyduo-03072026-iloveyou-' + me;
-      const partnerPeerId = 'studyduo-03072026-iloveyou-' + partner;
+      const myPeerId = 'sd-ba8e83d48102d0caa58f5e56-' + me;
+      const partnerPeerId = 'sd-ba8e83d48102d0caa58f5e56-' + partner;
 
       if (livePeer) { try { livePeer.destroy(); } catch (_) {} livePeer = null; }
       if (liveReconnectTimer) { clearInterval(liveReconnectTimer); liveReconnectTimer = null; }
@@ -3419,6 +3421,7 @@
           } catch (_) {}
         });
         livePeer.on('connection', conn => {
+          if (conn.peer !== partnerPeerId) { conn.on('open', () => conn.close()); return; }
           attachLiveConn(conn);
         });
         livePeer.on('call', incomingCall => {
@@ -3450,10 +3453,10 @@
       document.getElementById('syncModal').classList.remove('hidden');
     });
 
-    document.getElementById('connectLiveBtn').addEventListener('click', () => {
+    document.getElementById('connectLiveBtn').addEventListener('click', async () => {
       const inp = document.getElementById('coupleSecretInput');
       const val = inp ? inp.value : '';
-      if (normalizeSecretCode(val) === normalizeSecretCode(COUPLE_SECRET_CODE)) {
+      if (await codeOk(val)) {
         state.coupleLinked = true;
         saveState();
         if (inp) inp.value = '';
@@ -3608,7 +3611,7 @@
       }
       const me = state.activePlayer === 'riya' ? 'riya' : 'abhishek';
       const partner = me === 'abhishek' ? 'riya' : 'abhishek';
-      const partnerPeerId = 'studyduo-03072026-iloveyou-' + partner;
+      const partnerPeerId = 'sd-ba8e83d48102d0caa58f5e56-' + partner;
 
       populateCallAvatars();
       micMuted = false;
@@ -3774,10 +3777,10 @@
         showToast('Could not encode backup code');
       }
     });
-    document.getElementById('applySyncBtn').addEventListener('click', () => {
+    document.getElementById('applySyncBtn').addEventListener('click', async () => {
       const raw = document.getElementById('pasteSyncInput').value.trim();
       if (!raw) return;
-      if (normalizeSecretCode(raw) === normalizeSecretCode(COUPLE_SECRET_CODE)) {
+      if (await codeOk(raw)) {
         state.coupleLinked = true;
         saveState();
         document.getElementById('pasteSyncInput').value = '';
@@ -3788,14 +3791,23 @@
         return;
       }
       try {
-        const partner = JSON.parse(decodeURIComponent(escape(atob(raw))));
+        const partner = JSON.parse(decodeURIComponent(escape(atob(raw))), safe);
+        const own = partner.deviceOwner === state.deviceOwner;
+        const replace = (own || !partner.deviceOwner) && await ask('Is this YOUR OWN backup? Yes replaces all progress on this phone.');
+        if (own && !replace) return;
+        if (replace) {
+          const {unlockedUntil, coupleLinked} = state;
+          Object.assign(state, partner, {unlockedUntil, coupleLinked, activePlayer: state.deviceOwner});
+          for (const [p,o] of [['s',state.completedSsc],['b',state.completedBcom]]) for (const k in o) if (o[k]) state.awarded[p+k]=1;
+          saveState(); renderAll(); showToast('Backup restored'); return;
+        }
         state.hearts = Math.max(state.hearts, partner.hearts || 0);
         state.gems = Math.max(state.gems, partner.gems || 0);
         state.completedSsc = Object.assign({}, state.completedSsc, partner.completedSsc || {});
         state.completedBcom = Object.assign({}, state.completedBcom, partner.completedBcom || {});
         if (Array.isArray(partner.loveNotes)) {
           const seen = new Set(state.loveNotes.map(n => n.id));
-          partner.loveNotes.forEach(n => { if (!seen.has(n.id)) state.loveNotes.push(n); });
+          mergeNotes(partner.loveNotes);
         }
         saveState();
         renderAll();
@@ -3914,6 +3926,7 @@
 
     async function openInAppPdf(rawUrl, title) {
       sfxClick();
+      const job = ++openJob;
       currentPdfRawUrl = rawUrl || '';
       currentPdfTitle = title || 'PDF Reader';
       panX = 0;
@@ -3923,41 +3936,36 @@
       // 1. Check if an offline copy of this file is already saved in My Files!
       const offlineHit = savedFilesCache.find(f =>
         (f.sourceUrl && f.sourceUrl === rawUrl) ||
-        (f.name && currentPdfTitle && f.name.toLowerCase().includes(currentPdfTitle.toLowerCase().slice(0, 24)))
+        (!f.sourceUrl && f.name && f.name.toLowerCase() === currentPdfTitle.toLowerCase())
       );
-      if (offlineHit && offlineHit.blob && ((offlineHit.type || '').includes('pdf') || offlineHit.name.toLowerCase().endsWith('.pdf'))) {
-        showToast('📡 Opened saved offline copy!');
-        await openPdfBlob(offlineHit.blob, currentPdfTitle);
-        return;
+      if (offlineHit && offlineHit.blob) {
+        if (/pdf/i.test(offlineHit.type + offlineHit.name)) return openPdfBlob(offlineHit.blob, currentPdfTitle);
+        if (/^image/.test(offlineHit.type)) return openInAppImage(URL.createObjectURL(offlineHit.blob), currentPdfTitle);
       }
-
-      // 2. Direct native <img> for Drive JPG/PNG files (e.g. Syllabi) -> instant & 60fps buttery zoom!
       const fid = extractDriveFileId(rawUrl);
-      if (fid && /\.(jpe?g|png|webp)$/i.test(currentPdfTitle)) {
-        openInAppImage('https://lh3.googleusercontent.com/d/' + fid + '=w2000', currentPdfTitle);
-        return;
-      }
-
-      // 3. In Standalone APK (CapacitorHttp enabled -> zero CORS!), fetch raw PDF directly into native PDF.js canvas!
-      const isNativeApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+      const isImg = /\.(jpe?g|png|webp)$/i.test(currentPdfTitle);
+      const isNativeApp = !!window.Capacitor?.isNativePlatform?.();
       if (fid && isNativeApp && navigator.onLine !== false) {
-        document.getElementById('pdfViewerTitle').textContent = currentPdfTitle;
+        const title = currentPdfTitle;
+        document.getElementById('pdfViewerTitle').textContent = title;
         document.getElementById('pdfViewerModal').classList.remove('hidden');
         document.getElementById('pdfViewerLoader').classList.remove('hidden');
         try {
-          const resp = await fetch('https://drive.google.com/uc?export=download&id=' + fid);
-          if (resp.ok) {
-            const ab = await resp.arrayBuffer();
-            const head = new Uint8Array(ab.slice(0, 5));
-            const isPdfBytes = head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46; // %PDF
-            if (isPdfBytes && ab.byteLength > 1000) {
-              const blob = new Blob([ab], { type: 'application/pdf' });
-              await openPdfBlob(blob, currentPdfTitle);
-              return;
-            }
+          const r = await window.Capacitor.nativePromise('CapacitorHttp', 'request', { method: 'GET', responseType: 'arraybuffer', connectTimeout: 15000, readTimeout: 60000,
+            url: isImg ? 'https://lh3.googleusercontent.com/d/' + fid + '=w2000' : 'https://drive.usercontent.google.com/download?export=download&confirm=t&id=' + fid });
+          const bytes = Uint8Array.from(atob(String(r.data).replace(/\s/g, '')), c => c.charCodeAt(0));
+          const sig = String.fromCharCode(...bytes.slice(0, 4));
+          const type = sig === '%PDF' ? 'application/pdf' : sig.startsWith('\x89PNG') ? 'image/png' : sig.startsWith('\xff\xd8') ? 'image/jpeg' : sig === 'RIFF' ? 'image/webp' : '';
+          if (r.status === 200 && type) {
+            const file = new File([bytes], title, { type });
+            addSavedFile(file, 'Notes', rawUrl).then(loadSavedFiles).catch(() => {});
+            if (job !== openJob) return;
+            return type === 'application/pdf' ? openPdfBlob(file, title) : openInAppImage(URL.createObjectURL(file), title);
           }
         } catch (_) {}
+        if (job !== openJob) return;
       }
+      if (fid && isImg) return openInAppImage('https://lh3.googleusercontent.com/d/' + fid + '=w2000', currentPdfTitle);
 
       // 4. Fallback to Drive preview iframe
       pdfDoc = null;
@@ -4002,9 +4010,9 @@
       if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
       return new Promise((resolve, reject) => {
         const sc = document.createElement('script');
-        sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+        sc.src = 'vendor/pdf.min.js';
         sc.onload = () => {
-          window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
           resolve(window.pdfjsLib);
         };
         sc.onerror = () => reject(new Error('PDF engine failed'));
@@ -4066,7 +4074,7 @@
       try {
         const lib = await ensurePdfJs();
         const buf = await blob.arrayBuffer();
-        pdfDoc = await lib.getDocument({ data: buf }).promise;
+        pdfDoc = await lib.getDocument({ data: buf, isEvalSupported: false }).promise;
         pdfTotalPages = pdfDoc.numPages;
         await renderLocalPdfPage(1);
       } catch (_) {
@@ -4132,118 +4140,6 @@
       }
       updatePdfControls();
     }
-
-    // Automatic Two-Finger Pinch + 1-Finger Pan + Double-Tap (Zero Toggle Needed!)
-    (function setupPinchZoom() {
-      const stage = document.getElementById('pdfStageScroll');
-      let startDist = 0;
-      let startZoom = 1.0;
-      let liveScale = 1.0;
-      let startMidX = 0, startMidY = 0;
-      let startPanX = 0, startPanY = 0;
-      let pinching = false;
-      let panning = false;
-      let lastTapMs = 0;
-      let rafId = null;
-
-      function dist(t) {
-        return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-      }
-      function mid(t) {
-        return { x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 };
-      }
-
-      function paintFrame() {
-        rafId = null;
-        const target = getActiveZoomTarget();
-        if (!target) return;
-        if (pdfMode === 'local') {
-          target.style.willChange = 'transform';
-          target.style.transformOrigin = 'center top';
-          target.style.transition = 'none';
-          target.style.transform = `translate3d(${panX.toFixed(1)}px, ${panY.toFixed(1)}px, 0) scale(${(liveScale / startZoom).toFixed(3)})`;
-        } else {
-          applyGpuTransform(target, liveScale, false);
-        }
-        document.getElementById('pdfZoomResetBtn').textContent = Math.round(liveScale * 100) + '%';
-      }
-
-      function scheduleFrame() {
-        if (!rafId) rafId = requestAnimationFrame(paintFrame);
-      }
-
-      stage.addEventListener('touchstart', e => {
-        if (pdfMode === 'drive') return;
-        if (e.touches.length === 2) {
-          pinching = true;
-          panning = false;
-          startDist = dist(e.touches);
-          startZoom = pdfZoom;
-          liveScale = pdfZoom;
-          const m = mid(e.touches);
-          startMidX = m.x;
-          startMidY = m.y;
-          startPanX = panX;
-          startPanY = panY;
-        } else if (e.touches.length === 1) {
-          const now = Date.now();
-          if (now - lastTapMs < 260) {
-            lastTapMs = 0;
-            if (pdfZoom > 1.2) resetGpuZoom(true);
-            else applyZoomChange(2.2);
-            return;
-          }
-          lastTapMs = now;
-          if (pdfMode === 'image' && pdfZoom > 1.02) {
-            panning = true;
-            startMidX = e.touches[0].clientX;
-            startMidY = e.touches[0].clientY;
-            startPanX = panX;
-            startPanY = panY;
-          }
-        }
-      }, { passive: true });
-
-      stage.addEventListener('touchmove', e => {
-        if (pdfMode === 'drive') return;
-        if (pinching && e.touches.length === 2 && startDist > 10) {
-          if (e.cancelable) e.preventDefault();
-          const factor = dist(e.touches) / startDist;
-          liveScale = Math.min(4.0, Math.max(1.0, startZoom * factor));
-          const m = mid(e.touches);
-          panX = startPanX + (m.x - startMidX);
-          panY = startPanY + (m.y - startMidY);
-          if (pdfMode === 'image') clampPan(liveScale, stage);
-          scheduleFrame();
-        } else if (panning && e.touches.length === 1 && pdfMode === 'image') {
-          if (e.cancelable) e.preventDefault();
-          panX = startPanX + (e.touches[0].clientX - startMidX);
-          panY = startPanY + (e.touches[0].clientY - startMidY);
-          clampPan(pdfZoom, stage);
-          liveScale = pdfZoom;
-          scheduleFrame();
-        }
-      }, { passive: false });
-
-      stage.addEventListener('touchend', () => {
-        panning = false;
-        if (pinching) {
-          pinching = false;
-          const finalZ = +liveScale.toFixed(2);
-          startDist = 0;
-          if (pdfMode === 'local') {
-            panX = 0;
-            panY = 0;
-            applyZoomChange(finalZ);
-          } else if (pdfMode === 'image') {
-            pdfZoom = finalZ;
-            clampPan(pdfZoom, stage);
-            applyGpuTransform(getActiveZoomTarget(), pdfZoom, true);
-            updatePdfControls();
-          }
-        }
-      }, { passive: true });
-    })();
 
     document.getElementById('saveOfflinePdfBtn').addEventListener('click', () => {
       sfxClick();
@@ -4522,12 +4418,104 @@
       updateLoginPlayerCards();
       renderAll();
       loadSavedFiles();
-      // Always start on the cute Heart Lock screen so they get the 03/07/2026 experience
       document.getElementById('loginScreen').classList.remove('hidden');
       document.getElementById('appShell').classList.add('hidden');
       if (window.lucide) lucide.createIcons();
     });
   </script>
-  <script>if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js").catch(()=>{});}</script>
+  <script>
+async function sha(t){const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join('')}
+function safe(k,v){return typeof v==='string'?v.replace(/</g,'‹').replace(/>/g,'›').replace(/["`]/g,'”'):v}
+function mergeNotes(list){const m=new Map(state.loveNotes.map(n=>[n.id,n]));list.forEach(n=>{if(n&&/^n\d+$/.test(n.id))m.set(n.id,{id:n.id,by:n.by==='riya'?'riya':'abhishek',text:escapeNone(n.text,500),time:escapeNone(n.time,20)})});state.loveNotes=[...m.values()].sort((a,b)=>b.id.slice(1)-a.id.slice(1))}
+function escapeNone(v,n){return String(v||'').slice(0,n)}
+/* device lock + 24h unlock */
+function applyOwner(){const o=state.deviceOwner;if(!o)return;state.activePlayer=o;['pickAbhishekBtn','pickRiyaBtn'].forEach(i=>document.getElementById(i).style.display=(i.toLowerCase().includes(o)?'':'none'))}
+function checkLock(){const shell=document.getElementById('appShell');if(!shell.classList.contains('hidden')&&Date.now()>(state.unlockedUntil||0))document.getElementById('lockAppBtn').click()}
+/* daily reset, streak, one-time XP */
+const day=(o=0)=>{const d=new Date();d.setDate(d.getDate()+o);return d.toLocaleDateString('en-CA')};
+const lecCount=()=>Object.values(state.completedSsc).filter(Boolean).length+Object.values(state.completedBcom).filter(Boolean).length;
+if(!state.awarded){state.awarded={};for(const [p,o] of [['s',state.completedSsc],['b',state.completedBcom]])for(const k in o)if(o[k])state.awarded[p+k]=1}
+state.dayBase=state.dayBase||{lec:lecCount(),focus:state.focusMins};
+function dailyRoll(){const t=day();if(state.lastDailyResetDate===t)return false;if(state.lastDailyResetDate){state.dailyDone={};state.claimedPacts={};state.dayBase={lec:lecCount(),focus:state.focusMins};if(state.lastStreakDate!==day(-1))state.streak=0}state.lastDailyResetDate=t;saveState();return true}
+function bumpStreak(){const t=day();if(state.lastStreakDate===t)return;state.streak=state.lastStreakDate===day(-1)?state.streak+1:1;state.lastStreakDate=t;saveState();renderHudAndLobby()}
+function once(key,xp,gems,msg){if(state.awarded[key]){saveState();renderHudAndLobby();return}state.awarded[key]=1;addReward(xp,gems);showToast(msg)}
+/* confirm modal for destructive taps */
+function ask(msg){return new Promise(res=>{const m=document.createElement('div');m.id='confirmModal';m.style.cssText='position:fixed;inset:0;z-index:99999;background:#000b;display:flex;align-items:center;justify-content:center;padding:24px';m.innerHTML='<div class="rbx-card p-4 w-full max-w-xs text-center"><p class="text-sm text-white font-bold mb-4"></p><div class="flex gap-2"><button class="rbx-btn rbx-btn-slate flex-1 py-2">Cancel</button><button class="rbx-btn rbx-btn-gold flex-1 py-2">Yes</button></div></div>';m.querySelector('p').textContent=msg;const [n,y]=m.querySelectorAll('button');const end=v=>{m.remove();res(v)};n.onclick=()=>end(false);y.onclick=()=>end(true);document.body.appendChild(m)})}
+document.addEventListener('click',async e=>{const b=e.target.closest('#resetDailyBtn,[class*="del-"]');if(!b)return;if(b.dataset.ok){delete b.dataset.ok;return}e.stopImmediatePropagation();e.preventDefault();if(await ask(b.id==='resetDailyBtn'?'Reset today’s quests?':'Delete this item?')){b.dataset.ok=1;b.click()}},true);
+/* Back button */
+function closeTop(){const x=document.getElementById('pdfExitFsBtn');if(x&&!x.classList.contains('hidden')&&!document.getElementById('confirmModal')){x.click();return true}const open=[...document.querySelectorAll('[id$="Modal"]:not(.hidden)')].filter(m=>m.id!=='incomingCallModal');const m=open.pop();if(!m)return false;if(m.id==='confirmModal')m.querySelector('button').click();else{const b=document.getElementById({pdfViewerModal:'closePdfViewerBtn',syncModal:'closeSyncBtn'}[m.id]);b?b.click():m.classList.add('hidden')}return true}
+const App=window.Capacitor?.Plugins?.App;
+if(App?.addListener)App.addListener('backButton',()=>{if(!closeTop())App.exitApp()});
+else{history.pushState(1,'');addEventListener('popstate',()=>{if(closeTop())history.pushState(1,'');else history.back()})}
+/* ===== viewer: one GPU transform, focal-point zoom ===== */
+const V={x:0,y:0,z:1},stage=document.getElementById('pdfStageScroll');
+getActiveZoomTarget=()=>document.getElementById(pdfMode==='local'?'pdfPages':pdfMode==='image'?'viewerImgEl':'pdfIframeWrap');
+let openJob=0,B=null,raf=0,fling=0,hdJob=0,g=null,tap={t:0,x:0,y:0};
+const $=i=>document.getElementById(i),shown=()=>!$('pdfViewerModal').classList.contains('hidden');
+function box(){const el=getActiveZoomTarget(),s=stage.getBoundingClientRect(),r=el.getBoundingClientRect(),m=new DOMMatrix(getComputedStyle(el).transform);return{el,s,L:r.left-s.left-m.e,T:r.top-s.top-m.f,W:el.offsetWidth,H:el.offsetHeight}}
+function fit(v,off,size,view){return size+16<=view?(view-size)/2-off:Math.min(8-off,Math.max(view-size-off-8,v))}
+function paint(smooth){V.x=fit(V.x,B.L,B.W*V.z,stage.clientWidth);V.y=fit(V.y,B.T,B.H*V.z,stage.clientHeight);pdfZoom=V.z;cancelAnimationFrame(raf);const el=B.el,t=`translate3d(${V.x}px,${V.y}px,0) scale(${V.z})`;raf=requestAnimationFrame(()=>{el.style.transformOrigin='0 0';el.style.transition=smooth?'transform .18s ease-out':'none';el.style.transform=t});sched()}
+function layout(){if(pdfMode==='drive'||!shown())return;B=box();paint()}
+function zoomAt(z,fx,fy,smooth){z=Math.min(4,Math.max(1,z));const px=(fx-B.L-V.x)/V.z,py=(fy-B.T-V.y)/V.z;V.x=fx-B.L-z*px;V.y=fy-B.T-z*py;V.z=z;paint(smooth)}
+function resetView(){cancelAnimationFrame(fling);cancelAnimationFrame(raf);V.x=V.y=0;V.z=pdfZoom=1;g=null;const el=getActiveZoomTarget();el.style.transition='none';el.style.transform='none';stage.scrollTop=stage.scrollLeft=0;updatePdfControls()}
+const wrap=document.createElement('div');wrap.id='pdfPages';wrap.style.cssText='position:relative;margin:0 auto';document.getElementById('pdfCanvas').style.display='none';document.getElementById('pdfCanvasHolder').appendChild(wrap);
+let pages=[],gen=0,busy=false,queued=false,hdZ=1,built=null,lastW=0;
+function sched(){if(queued||pdfMode!=='local')return;queued=true;requestAnimationFrame(()=>{queued=false;pump()})}
+function hd(){hdZ=V.z;sched()}
+async function build(){const doc=pdfDoc,mine=++gen;busy=false;lastW=stage.clientWidth;const w=Math.max(280,lastW-16),list=[];for(let n=1;n<=doc.numPages;n++){const page=await doc.getPage(n),v=page.getViewport({scale:1});if(mine!==gen)return false;const div=document.createElement('div');div.style.cssText=`width:${w}px;height:${w*v.height/v.width}px;margin-bottom:8px;background:#fff`;list.push({n,div,w,base:v,c:null,k:0})}pages=list;wrap.style.width=w+'px';wrap.replaceChildren(...list.map(p=>p.div));return true}
+async function pump(){if(busy||!pages.length||!pdfDoc||!shown())return;const b=box(),h=stage.clientHeight/V.z,top=(-b.T-V.y)/V.z,bot=top+h;
+const low=p=>p.div.offsetTop+p.div.offsetHeight;let cur=bot>=wrap.offsetHeight-2&&top>0?pages.length-1:pages.findIndex(p=>low(p)>top+h*.25);if(cur<0)cur=pages.length-1;if(pdfPage!==cur+1){pdfPage=cur+1;updatePdfControls()}
+const vis=pages.filter(p=>p.div.offsetTop<bot&&low(p)>top);pages.forEach((p,i)=>{if(p.c&&Math.abs(i-cur)>2&&!vis.includes(p)){p.c.width=p.c.height=0;p.c.remove();p.c=null;p.k=0}});
+const job=vis.find(p=>!p.c)||vis.find(p=>p.k!==hdZ)||[pages[cur+1],pages[cur-1]].find(p=>p&&!p.c);if(!job)return;
+busy=true;const mine=gen,z=vis.includes(job)?hdZ:1,o=document.createElement('canvas');
+try{const page=await pdfDoc.getPage(job.n);const k=Math.min(job.w/job.base.width*Math.min(devicePixelRatio||1,2.5)*z,Math.sqrt(6e6/(job.base.width*job.base.height)));const vp=page.getViewport({scale:k});o.width=vp.width;o.height=vp.height;pdfRenderTask=page.render({canvasContext:o.getContext('2d'),viewport:vp});await pdfRenderTask.promise}catch(e){if(mine===gen)showToast('Page '+job.n+' could not be drawn')}
+if(mine!==gen)return;o.style.cssText='display:block;width:100%;height:100%';job.div.replaceChildren(o);job.c=o;job.k=z;busy=false;$('pdfViewerLoader').classList.add('hidden');sched()}
+const baseMode=setViewerMode;
+setViewerMode=m=>{baseMode(m);stage.style.overflow=m==='drive'?'auto':'hidden';stage.style.touchAction=m==='drive'?'auto':'none';findBtn.style.display=m==='local'?'':'none';if(m!=='local')findBar.style.display='none'};
+renderLocalPdfPage=async n=>{if(!pdfDoc)return;if(built!==pdfDoc){resetView();hdZ=1;$('pdfViewerLoader').classList.remove('hidden');const doc=pdfDoc;try{if(!await build())return}catch(_){showToast('Could not read this PDF');$('pdfViewerLoader').classList.add('hidden');return}built=doc}
+pdfPage=Math.max(1,Math.min(pages.length,n));cancelAnimationFrame(fling);B=box();V.y=8-B.T-pages[pdfPage-1].div.offsetTop*V.z;paint();updatePdfControls()};
+function drop(){gen++;busy=false;built=null;pages=[];wrap.replaceChildren();pdfRenderTask?.cancel();pdfDoc?.destroy();pdfDoc=null;pdfTotalPages=0;findBar.style.display='none'}
+/* find in PDF */
+const findBtn=document.createElement('button'),findBar=document.createElement('div');findBtn.type='button';findBtn.textContent='🔍';findBtn.className='rbx-btn rbx-btn-slate px-2 py-1 text-xs';$('pdfBottomBar').appendChild(findBtn);
+findBar.style.cssText='display:none;gap:8px;padding:8px;background:#12172a';findBar.innerHTML='<input type="search" enterkeyhint="search" placeholder="Find in this PDF" style="flex:1;min-width:0;border-radius:8px;padding:6px 10px;color:#000"><button type="button" class="rbx-btn rbx-btn-blue px-3 text-xs">Next</button>';$('pdfBottomBar').before(findBar);
+const findIn=findBar.querySelector('input');let lastQ='',hit=0,finding=false;
+async function find(){const q=findIn.value.toLowerCase().replace(/\s/g,''),doc=pdfDoc;if(!q||!doc||finding)return;finding=true;const from=q===lastQ?hit:pdfPage-1;lastQ=q;try{for(let k=0;k<doc.numPages;k++){const n=(from+k)%doc.numPages+1,t=await (await doc.getPage(n)).getTextContent();if(doc!==pdfDoc)return;if(t.items.map(i=>i.str).join('').toLowerCase().replace(/\s/g,'').includes(q)){hit=n;findIn.blur();await renderLocalPdfPage(n);showToast('Found on page '+n);return}}showToast('Not found (scanned pages have no text)')}catch(_){}finally{finding=false}}
+findBtn.onclick=()=>{const open=findBar.style.display==='none';findBar.style.display=open?'flex':'none';if(open)findIn.focus()};findBar.querySelector('button').onclick=find;findIn.onkeydown=e=>{if(e.key==='Enter')find()};
+const baseBlob=openPdfBlob;openPdfBlob=(b,t)=>{drop();return baseBlob(b,t)};
+$('closePdfViewerBtn').addEventListener('click',()=>{openJob++;resetView();drop()},{capture:true});
+const driveZoom=applyZoomChange;
+applyZoomChange=z=>{if(pdfMode==='drive')return driveZoom(z);cancelAnimationFrame(fling);B=box();zoomAt(z,stage.clientWidth/2,stage.clientHeight/2,true);updatePdfControls();hd()};
+$('viewerImgEl').addEventListener('load',()=>{resetView();layout()});
+addEventListener('resize',()=>{if(!shown()||pdfMode==='drive'||stage.clientWidth===lastW)return;lastW=stage.clientWidth;if(pdfMode==='image'){$('viewerImgEl').style.width=Math.max(280,lastW-16)+'px';resetView();layout()}else{const n=pdfPage;built=null;renderLocalPdfPage(n)}});
+const pt=t=>{const a=t[0],b=t[1]||t[0];return{x:(a.clientX+b.clientX)/2-B.s.left,y:(a.clientY+b.clientY)/2-B.s.top,d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}};
+function start(e){cancelAnimationFrame(fling);B=box();const p=pt(e.touches);g={...p,sx:p.x,sy:p.y,t:performance.now(),vx:0,vy:0,moved:false,pinched:e.touches.length>1||!!g?.pinched}}
+stage.addEventListener('touchstart',e=>{if(pdfMode==='drive')return;if(e.touches.length===1)g=null;start(e)},{passive:true});
+stage.addEventListener('touchmove',e=>{if(!g||pdfMode==='drive')return;e.preventDefault();const p=pt(e.touches),dx=p.x-g.x,dy=p.y-g.y,now=performance.now(),dt=Math.max(8,now-g.t);if(Math.hypot(p.x-g.sx,p.y-g.sy)>10)g.moved=true;if(e.touches.length>1&&g.d){zoomAt(V.z*p.d/g.d,g.x,g.y);updatePdfControls()}V.x+=dx;V.y+=dy;g.vx=dx/dt;g.vy=dy/dt;g.t=now;g.x=p.x;g.y=p.y;g.d=p.d;paint()},{passive:false});
+function end(e){if(!g||pdfMode==='drive')return;if(e.touches.length){start(e);return}const q=g;g=null;const now=performance.now();
+if(q.pinched){hd();return}
+if(!q.moved){if(now-tap.t<320&&Math.hypot(q.x-tap.x,q.y-tap.y)<40){zoomAt(V.z>1.05?1:2.2,q.x,q.y,true);updatePdfControls();hd();tap.t=0}else tap={t:now,x:q.x,y:q.y};return}
+if(now-q.t>80)return;let{vx,vy}=q;const step=()=>{vx*=.94;vy*=.94;V.x+=vx*16;V.y+=vy*16;paint();if(Math.hypot(vx,vy)>.03)fling=requestAnimationFrame(step)};step()}
+stage.addEventListener('touchend',end,{passive:true});stage.addEventListener('touchcancel',end,{passive:true});
+/* True Full-Screen PDF toggle */
+(function(){
+  const modal=document.getElementById('pdfViewerModal'),fsBtn=document.getElementById('pdfFsBtn'),exitBtn=document.getElementById('pdfExitFsBtn');
+  if(!modal||!fsBtn||!exitBtn)return;
+  const topBar=modal.firstElementChild,botBar=document.getElementById('pdfBottomBar');
+  function setFs(on){
+    if(topBar)topBar.classList.toggle('hidden',on);
+    if(botBar)botBar.classList.toggle('hidden',on||pdfMode==='image');
+    exitBtn.classList.toggle('hidden',!on);
+    if(on)findBar.style.display='none';
+    setTimeout(()=>{if(typeof layout==='function')layout();},60);
+  }
+  fsBtn.addEventListener('click',()=>{sfxClick();setFs(true);});
+  exitBtn.addEventListener('click',()=>{sfxClick();setFs(false);});
+  document.getElementById('closePdfViewerBtn').addEventListener('click',()=>setFs(false),{capture:true});
+})();
+addEventListener('DOMContentLoaded',()=>{dailyRoll();applyOwner();updateLoginPlayerCards();if(Date.now()<(state.unlockedUntil||0)){document.getElementById('loginScreen').classList.add('hidden');document.getElementById('appShell').classList.remove('hidden')}renderHudAndLobby()});
+document.getElementById('lockAppBtn').addEventListener('click',()=>{state.unlockedUntil=0;saveState();applyOwner()});
+const tick=()=>{checkLock();if(dailyRoll())renderAll()};setInterval(tick,30000);document.addEventListener('visibilitychange',tick);
+</script>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js").catch(()=>{});}</script>
 </body>
 </html>

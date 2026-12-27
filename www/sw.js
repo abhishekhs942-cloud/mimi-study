@@ -1,12 +1,16 @@
-const CACHE_NAME = 'studyduo-v10';
+const CACHE_NAME = 'studyduo-v11';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
-  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
+  './vendor/tailwind.js',
+  './vendor/lucide.min.js',
+  './vendor/confetti.js',
+  './vendor/peerjs.min.js',
+  './vendor/pdf.min.js',
+  './vendor/pdf.worker.min.js',
 ];
 
 self.addEventListener('install', (e) => {
