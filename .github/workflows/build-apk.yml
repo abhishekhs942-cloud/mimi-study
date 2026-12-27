@@ -1,0 +1,109 @@
+name: Build StudyDuo Standalone APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install Capacitor & create Android project
+        run: |
+          npm install
+          npx cap add android
+          npx cap sync android
+
+      - name: Add Voice Call Permissions & App Icon
+        run: |
+          python3 - << 'EOF'
+          import os, shutil
+
+          manifest = 'android/app/src/main/AndroidManifest.xml'
+          txt = open(manifest, 'r', encoding='utf-8').read()
+          perms = [
+              '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
+              '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
+              '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
+          ]
+          for p in perms:
+              if p not in txt:
+                  txt = txt.replace('<uses-permission android:name="android.permission.INTERNET" />',
+                                    '<uses-permission android:name="android.permission.INTERNET" />\n    ' + p, 1)
+          open(manifest, 'w', encoding='utf-8').write(txt)
+
+          # Enable WebView microphone permission grant for in-app Voice Calling
+          main_act = 'android/app/src/main/java/com/abhishekriya/studyduo/MainActivity.java'
+          if os.path.exists(main_act):
+              java_code = """package com.abhishekriya.studyduo;
+
+          import android.Manifest;
+          import android.content.pm.PackageManager;
+          import android.os.Bundle;
+          import android.webkit.PermissionRequest;
+          import android.webkit.WebChromeClient;
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                      ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO}, 101);
+                  }
+                  if (this.bridge != null && this.bridge.getWebView() != null) {
+                      this.bridge.getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
+                      this.bridge.getWebView().setWebChromeClient(new WebChromeClient() {
+                          @Override
+                          public void onPermissionRequest(final PermissionRequest request) {
+                              runOnUiThread(() -> request.grant(request.getResources()));
+                          }
+                      });
+                  }
+              }
+          }
+          """
+              open(main_act, 'w', encoding='utf-8').write(java_code)
+
+          # Replace launcher icons with StudyDuo icon
+          icon_src = 'www/icon-512.png'
+          if os.path.exists(icon_src):
+              for folder in ['mipmap-mdpi', 'mipmap-hdpi', 'mipmap-xhdpi', 'mipmap-xxhdpi', 'mipmap-xxxhdpi']:
+                  d = os.path.join('android/app/src/main/res', folder)
+                  if os.path.isdir(d):
+                      for target in ['ic_launcher.png', 'ic_launcher_round.png', 'ic_launcher_foreground.png']:
+                          tp = os.path.join(d, target)
+                          if os.path.exists(tp):
+                              shutil.copy2(icon_src, tp)
+          EOF
+
+      - name: Build Debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../StudyDuo.apk
+
+      - name: Upload StudyDuo.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: StudyDuo-Android-APK
+          path: StudyDuo.apk
+          
