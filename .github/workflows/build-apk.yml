@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-android-apk:
     runs-on: ubuntu-latest
@@ -32,6 +35,9 @@ jobs:
           curl -fL "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" -o www/vendor/peerjs.min.js
           curl -fL "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" -o www/vendor/pdf.min.js
           curl -fL "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js" -o www/vendor/pdf.worker.min.js
+
+      - name: Inject StudyDuo build number
+        run: sed -i "s/__STUDYDUO_BUILD__/${{ github.run_number }}/g" www/index.html
 
       - name: Install Capacitor & create Android project
         run: |
@@ -111,4 +117,12 @@ jobs:
         with:
           name: StudyDuo-Android-APK
           path: StudyDuo.apk
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "v${{ github.run_number }}" StudyDuo.apk \
+            --title "StudyDuo v${{ github.run_number }}" \
+            --notes "Compulsory update — installs over existing app, keeps all data."
           
