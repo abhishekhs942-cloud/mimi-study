@@ -1,0 +1,10 @@
+{
+  "appId": "com.abhishekriya.studyduo",
+  "appName": "StudyDuo",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": true,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}
