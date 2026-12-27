@@ -1212,6 +1212,7 @@
       </div>
       <div class="flex items-center gap-1 shrink-0">
         <button id="saveOfflinePdfBtn" type="button" class="hidden px-2 h-8 rounded-xl bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 font-game text-[11px] font-bold" title="Save Offline">💾</button>
+        <button id="pdfPinchToggleBtn" type="button" class="px-2 h-8 rounded-xl bg-pink-500/20 border border-pink-400/35 text-pink-100 font-game text-[11px] font-bold" title="Pinch Zoom Mode">🤏</button>
         <button id="pdfZoomOutBtn" type="button" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white font-extrabold text-sm" title="Zoom Out">−</button>
         <button id="pdfZoomResetBtn" type="button" class="px-2 h-8 rounded-xl bg-blue-500/25 border border-blue-400/35 text-blue-200 font-game text-[11px] font-bold" title="Reset Zoom">100%</button>
         <button id="pdfZoomInBtn" type="button" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white font-extrabold text-sm" title="Zoom In">+</button>
@@ -1234,9 +1235,10 @@
         <img id="viewerImgEl" src="" alt="Preview" class="rounded-xl shadow-2xl h-auto block mx-auto" />
       </div>
 
-      <!-- Drive Preview Iframe (centered wrapper, proportional scroll-center zoom) -->
-      <div id="pdfIframeWrap" class="hidden mx-auto" style="width:100%;height:100%;">
+      <!-- Drive Preview Iframe (centered wrapper, proportional scroll-center zoom + pinch layer) -->
+      <div id="pdfIframeWrap" class="hidden relative mx-auto" style="width:100%;height:100%;">
         <iframe id="pdfViewerFrame" src="about:blank" class="w-full h-full border-0 bg-slate-950" allow="autoplay"></iframe>
+        <div id="drivePinchOverlay" class="hidden absolute inset-0 z-10 bg-transparent" style="touch-action:none;"></div>
       </div>
     </div>
 
@@ -4062,29 +4064,61 @@
       }
     }
 
-    // Two-finger smooth Center-Focused Pinch-to-Zoom gesture
+    // Two-finger smooth Center-Focused Pinch-to-Zoom gesture (Local PDF, Image & Drive PDF Overlay)
+    let drivePinchMode = false;
+    function setDrivePinchMode(on) {
+      drivePinchMode = !!on;
+      const ov = document.getElementById('drivePinchOverlay');
+      const btn = document.getElementById('pdfPinchToggleBtn');
+      if (ov) ov.classList.toggle('hidden', !drivePinchMode);
+      if (btn) {
+        btn.className = drivePinchMode
+          ? 'px-2 h-8 rounded-xl bg-emerald-500 text-slate-950 font-game text-[11px] font-extrabold shadow'
+          : 'px-2 h-8 rounded-xl bg-pink-500/20 border border-pink-400/35 text-pink-100 font-game text-[11px] font-bold';
+        btn.textContent = drivePinchMode ? '🤏 ON' : '🤏';
+      }
+      if (drivePinchMode) showToast('Pinch Zoom ON: Use 2 fingers to zoom, 1 finger to pan!');
+    }
+
     (function setupPinchZoom() {
       const stage = document.getElementById('pdfStageScroll');
+      const ov = document.getElementById('drivePinchOverlay');
+      const btn = document.getElementById('pdfPinchToggleBtn');
       let startDist = 0;
       let startZoom = 1.0;
       let pinchPendingZoom = null;
+      let panActive = false;
+      let panStartX = 0, panStartY = 0, panScrollX = 0, panScrollY = 0;
 
-      function dist(t) {
-        const dx = t[0].clientX - t[1].clientX;
-        const dy = t[0].clientY - t[1].clientY;
-        return Math.hypot(dx, dy);
+      if (btn) {
+        btn.addEventListener('click', () => {
+          sfxClick();
+          setDrivePinchMode(!drivePinchMode);
+        });
       }
 
-      stage.addEventListener('touchstart', e => {
+      function dist(t) {
+        return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+      }
+
+      function onStart(e) {
         if (e.touches.length === 2) {
+          panActive = false;
           startDist = dist(e.touches);
           startZoom = pdfZoom;
           pinchPendingZoom = null;
+        } else if (e.touches.length === 1 && drivePinchMode) {
+          panActive = true;
+          panStartX = e.touches[0].clientX;
+          panStartY = e.touches[0].clientY;
+          panScrollX = stage.scrollLeft;
+          panScrollY = stage.scrollTop;
         }
-      }, { passive: true });
+      }
 
-      stage.addEventListener('touchmove', e => {
+      function onMove(e) {
         if (e.touches.length === 2 && startDist > 10) {
+          if (e.cancelable) e.preventDefault();
           const factor = dist(e.touches) / startDist;
           pinchPendingZoom = Math.min(3.5, Math.max(0.75, startZoom * factor));
           if (pdfMode === 'image') {
@@ -4094,21 +4128,41 @@
             const c = document.getElementById('pdfCanvas');
             c.style.transform = `scale(${pinchPendingZoom / startZoom})`;
             c.style.transformOrigin = 'center top';
+          } else if (pdfMode === 'drive') {
+            const w = document.getElementById('pdfIframeWrap');
+            if (w) {
+              w.style.width = Math.round(pinchPendingZoom * 100) + '%';
+              w.style.height = Math.round(pinchPendingZoom * 100) + '%';
+            }
           }
           document.getElementById('pdfZoomResetBtn').textContent = Math.round(pinchPendingZoom * 100) + '%';
+        } else if (panActive && e.touches.length === 1 && drivePinchMode) {
+          if (e.cancelable) e.preventDefault();
+          stage.scrollLeft = panScrollX - (e.touches[0].clientX - panStartX);
+          stage.scrollTop = panScrollY - (e.touches[0].clientY - panStartY);
         }
-      }, { passive: true });
+      }
 
-      stage.addEventListener('touchend', () => {
+      function onEnd() {
+        panActive = false;
         if (pinchPendingZoom !== null) {
           const finalZ = pinchPendingZoom;
           pinchPendingZoom = null;
           startDist = 0;
           const c = document.getElementById('pdfCanvas');
-          c.style.transform = '';
+          if (c) c.style.transform = '';
           applyZoomChange(finalZ);
         }
-      }, { passive: true });
+      }
+
+      stage.addEventListener('touchstart', onStart, { passive: true });
+      stage.addEventListener('touchmove', onMove, { passive: false });
+      stage.addEventListener('touchend', onEnd, { passive: true });
+      if (ov) {
+        ov.addEventListener('touchstart', onStart, { passive: true });
+        ov.addEventListener('touchmove', onMove, { passive: false });
+        ov.addEventListener('touchend', onEnd, { passive: true });
+      }
     })();
 
     document.getElementById('saveOfflinePdfBtn').addEventListener('click', () => {
