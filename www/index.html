@@ -1212,7 +1212,6 @@
       </div>
       <div class="flex items-center gap-1 shrink-0">
         <button id="saveOfflinePdfBtn" type="button" class="hidden px-2 h-8 rounded-xl bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 font-game text-[11px] font-bold" title="Save Offline">💾</button>
-        <button id="pdfPinchToggleBtn" type="button" class="px-2 h-8 rounded-xl bg-pink-500/20 border border-pink-400/35 text-pink-100 font-game text-[11px] font-bold" title="Pinch Zoom Mode">🤏</button>
         <button id="pdfZoomOutBtn" type="button" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white font-extrabold text-sm" title="Zoom Out">−</button>
         <button id="pdfZoomResetBtn" type="button" class="px-2 h-8 rounded-xl bg-blue-500/25 border border-blue-400/35 text-blue-200 font-game text-[11px] font-bold" title="Reset Zoom">100%</button>
         <button id="pdfZoomInBtn" type="button" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white font-extrabold text-sm" title="Zoom In">+</button>
@@ -1235,10 +1234,9 @@
         <img id="viewerImgEl" src="" alt="Preview" class="rounded-xl shadow-2xl h-auto block mx-auto" />
       </div>
 
-      <!-- Drive Preview Iframe (centered wrapper, proportional scroll-center zoom + pinch layer) -->
-      <div id="pdfIframeWrap" class="hidden relative mx-auto" style="width:100%;height:100%;">
+      <!-- Drive Preview Iframe (native hardware pinch fallback) -->
+      <div id="pdfIframeWrap" class="hidden relative mx-auto" style="width:100%;height:100%;touch-action:pan-x pan-y pinch-zoom;">
         <iframe id="pdfViewerFrame" src="about:blank" class="w-full h-full border-0 bg-slate-950" allow="autoplay"></iframe>
-        <div id="drivePinchOverlay" class="hidden absolute inset-0 z-10 bg-transparent" style="touch-action:none;"></div>
       </div>
     </div>
 
@@ -3878,14 +3876,12 @@
     }
 
     function applyDriveZoom() {
-      const stage = document.getElementById('pdfStageScroll');
-      const wrap = document.getElementById('pdfIframeWrap');
-      preserveCenterScroll(stage, () => {
-        const baseW = Math.max(300, stage.clientWidth);
-        const baseH = Math.max(360, stage.clientHeight);
-        wrap.style.width = Math.round(baseW * pdfZoom) + 'px';
-        wrap.style.height = Math.round(baseH * Math.max(1, pdfZoom)) + 'px';
-      });
+      const w = document.getElementById('pdfIframeWrap');
+      if (w) {
+        w.style.width = '100%';
+        w.style.height = '100%';
+        applyGpuTransform(w, pdfZoom, true);
+      }
       updatePdfControls();
     }
 
@@ -3920,9 +3916,11 @@
       sfxClick();
       currentPdfRawUrl = rawUrl || '';
       currentPdfTitle = title || 'PDF Reader';
+      panX = 0;
+      panY = 0;
       setMyActivity('📖 Reading ' + currentPdfTitle.slice(0, 22));
 
-      // Check if an offline copy of this file is already saved in My Files!
+      // 1. Check if an offline copy of this file is already saved in My Files!
       const offlineHit = savedFilesCache.find(f =>
         (f.sourceUrl && f.sourceUrl === rawUrl) ||
         (f.name && currentPdfTitle && f.name.toLowerCase().includes(currentPdfTitle.toLowerCase().slice(0, 24)))
@@ -3933,6 +3931,35 @@
         return;
       }
 
+      // 2. Direct native <img> for Drive JPG/PNG files (e.g. Syllabi) -> instant & 60fps buttery zoom!
+      const fid = extractDriveFileId(rawUrl);
+      if (fid && /\.(jpe?g|png|webp)$/i.test(currentPdfTitle)) {
+        openInAppImage('https://lh3.googleusercontent.com/d/' + fid + '=w2000', currentPdfTitle);
+        return;
+      }
+
+      // 3. In Standalone APK (CapacitorHttp enabled -> zero CORS!), fetch raw PDF directly into native PDF.js canvas!
+      const isNativeApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+      if (fid && isNativeApp && navigator.onLine !== false) {
+        document.getElementById('pdfViewerTitle').textContent = currentPdfTitle;
+        document.getElementById('pdfViewerModal').classList.remove('hidden');
+        document.getElementById('pdfViewerLoader').classList.remove('hidden');
+        try {
+          const resp = await fetch('https://drive.google.com/uc?export=download&id=' + fid);
+          if (resp.ok) {
+            const ab = await resp.arrayBuffer();
+            const head = new Uint8Array(ab.slice(0, 5));
+            const isPdfBytes = head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46; // %PDF
+            if (isPdfBytes && ab.byteLength > 1000) {
+              const blob = new Blob([ab], { type: 'application/pdf' });
+              await openPdfBlob(blob, currentPdfTitle);
+              return;
+            }
+          }
+        } catch (_) {}
+      }
+
+      // 4. Fallback to Drive preview iframe
       pdfDoc = null;
       pdfTotalPages = 0;
       pdfPage = 1;
@@ -3941,7 +3968,8 @@
       document.getElementById('pdfViewerTitle').textContent = currentPdfTitle;
       setViewerMode('drive');
       document.getElementById('pdfViewerModal').classList.remove('hidden');
-      applyDriveZoom();
+      const w = document.getElementById('pdfIframeWrap');
+      if (w) { w.style.width = '100%'; w.style.height = '100%'; w.style.transform = 'none'; }
       if (navigator.onLine === false) {
         document.getElementById('pdfViewerLoader').classList.add('hidden');
         showToast('📡 Offline — open this file once online or save to My Files');
@@ -4047,122 +4075,174 @@
       }
     }
 
-    function applyZoomChange(newZoom) {
-      pdfZoom = Math.min(3.5, Math.max(0.75, +newZoom.toFixed(2)));
-      if (pdfMode === 'local') {
+    // Ultra-Smooth Automatic 60 FPS GPU Pinch-to-Zoom + Crisp High-DPI PDF Re-Render (Zero Toggle!)
+    let panX = 0, panY = 0;
+
+    function getActiveZoomTarget() {
+      if (pdfMode === 'local') return document.getElementById('pdfCanvas');
+      if (pdfMode === 'image') return document.getElementById('viewerImgEl');
+      return document.getElementById('pdfIframeWrap');
+    }
+
+    function clampPan(z, stage) {
+      if (z <= 1.01) { panX = 0; panY = 0; return; }
+      const maxX = Math.max(0, (stage.clientWidth * (z - 1)) / 2 + 40);
+      const maxY = Math.max(0, (stage.clientHeight * (z - 1)) / 2 + 40);
+      panX = Math.max(-maxX, Math.min(maxX, panX));
+      panY = Math.max(-maxY, Math.min(maxY, panY));
+    }
+
+    function applyGpuTransform(target, z, smooth = false) {
+      if (!target) return;
+      target.style.willChange = 'transform';
+      target.style.transformOrigin = 'center top';
+      target.style.transition = smooth ? 'transform 0.16s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+      target.style.transform = `translate3d(${panX.toFixed(1)}px, ${panY.toFixed(1)}px, 0) scale(${z.toFixed(3)})`;
+    }
+
+    function resetGpuZoom(smooth = true) {
+      pdfZoom = 1.0;
+      panX = 0;
+      panY = 0;
+      const t = getActiveZoomTarget();
+      if (t) {
+        if (pdfMode === 'drive') { t.style.width = '100%'; t.style.height = '100%'; }
+        applyGpuTransform(t, 1.0, smooth);
+      }
+      if (pdfMode === 'local' && pdfDoc) {
+        const c = document.getElementById('pdfCanvas');
+        if (c) c.style.transform = 'none';
         renderLocalPdfPage(pdfPage);
-      } else if (pdfMode === 'image') {
-        const stage = document.getElementById('pdfStageScroll');
-        const img = document.getElementById('viewerImgEl');
-        preserveCenterScroll(stage, () => {
-          const baseW = Math.max(280, stage.clientWidth - 16);
-          img.style.width = Math.round(baseW * pdfZoom) + 'px';
-        });
-        updatePdfControls();
+      }
+      updatePdfControls();
+    }
+
+    function applyZoomChange(newZoom) {
+      const stage = document.getElementById('pdfStageScroll');
+      pdfZoom = Math.min(4.0, Math.max(1.0, +newZoom.toFixed(2)));
+      if (pdfMode === 'local') {
+        panX = 0;
+        panY = 0;
+        const c = document.getElementById('pdfCanvas');
+        if (c) c.style.transform = 'none';
+        renderLocalPdfPage(pdfPage);
       } else {
-        applyDriveZoom();
+        clampPan(pdfZoom, stage);
+        applyGpuTransform(getActiveZoomTarget(), pdfZoom, true);
       }
+      updatePdfControls();
     }
 
-    // Two-finger smooth Center-Focused Pinch-to-Zoom gesture (Local PDF, Image & Drive PDF Overlay)
-    let drivePinchMode = false;
-    function setDrivePinchMode(on) {
-      drivePinchMode = !!on;
-      const ov = document.getElementById('drivePinchOverlay');
-      const btn = document.getElementById('pdfPinchToggleBtn');
-      if (ov) ov.classList.toggle('hidden', !drivePinchMode);
-      if (btn) {
-        btn.className = drivePinchMode
-          ? 'px-2 h-8 rounded-xl bg-emerald-500 text-slate-950 font-game text-[11px] font-extrabold shadow'
-          : 'px-2 h-8 rounded-xl bg-pink-500/20 border border-pink-400/35 text-pink-100 font-game text-[11px] font-bold';
-        btn.textContent = drivePinchMode ? '🤏 ON' : '🤏';
-      }
-      if (drivePinchMode) showToast('Pinch Zoom ON: Use 2 fingers to zoom, 1 finger to pan!');
-    }
-
+    // Automatic Two-Finger Pinch + 1-Finger Pan + Double-Tap (Zero Toggle Needed!)
     (function setupPinchZoom() {
       const stage = document.getElementById('pdfStageScroll');
-      const ov = document.getElementById('drivePinchOverlay');
-      const btn = document.getElementById('pdfPinchToggleBtn');
       let startDist = 0;
       let startZoom = 1.0;
-      let pinchPendingZoom = null;
-      let panActive = false;
-      let panStartX = 0, panStartY = 0, panScrollX = 0, panScrollY = 0;
-
-      if (btn) {
-        btn.addEventListener('click', () => {
-          sfxClick();
-          setDrivePinchMode(!drivePinchMode);
-        });
-      }
+      let liveScale = 1.0;
+      let startMidX = 0, startMidY = 0;
+      let startPanX = 0, startPanY = 0;
+      let pinching = false;
+      let panning = false;
+      let lastTapMs = 0;
+      let rafId = null;
 
       function dist(t) {
         return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
       }
+      function mid(t) {
+        return { x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 };
+      }
 
-      function onStart(e) {
+      function paintFrame() {
+        rafId = null;
+        const target = getActiveZoomTarget();
+        if (!target) return;
+        if (pdfMode === 'local') {
+          target.style.willChange = 'transform';
+          target.style.transformOrigin = 'center top';
+          target.style.transition = 'none';
+          target.style.transform = `translate3d(${panX.toFixed(1)}px, ${panY.toFixed(1)}px, 0) scale(${(liveScale / startZoom).toFixed(3)})`;
+        } else {
+          applyGpuTransform(target, liveScale, false);
+        }
+        document.getElementById('pdfZoomResetBtn').textContent = Math.round(liveScale * 100) + '%';
+      }
+
+      function scheduleFrame() {
+        if (!rafId) rafId = requestAnimationFrame(paintFrame);
+      }
+
+      stage.addEventListener('touchstart', e => {
+        if (pdfMode === 'drive') return;
         if (e.touches.length === 2) {
-          panActive = false;
+          pinching = true;
+          panning = false;
           startDist = dist(e.touches);
           startZoom = pdfZoom;
-          pinchPendingZoom = null;
-        } else if (e.touches.length === 1 && drivePinchMode) {
-          panActive = true;
-          panStartX = e.touches[0].clientX;
-          panStartY = e.touches[0].clientY;
-          panScrollX = stage.scrollLeft;
-          panScrollY = stage.scrollTop;
+          liveScale = pdfZoom;
+          const m = mid(e.touches);
+          startMidX = m.x;
+          startMidY = m.y;
+          startPanX = panX;
+          startPanY = panY;
+        } else if (e.touches.length === 1) {
+          const now = Date.now();
+          if (now - lastTapMs < 260) {
+            lastTapMs = 0;
+            if (pdfZoom > 1.2) resetGpuZoom(true);
+            else applyZoomChange(2.2);
+            return;
+          }
+          lastTapMs = now;
+          if (pdfMode === 'image' && pdfZoom > 1.02) {
+            panning = true;
+            startMidX = e.touches[0].clientX;
+            startMidY = e.touches[0].clientY;
+            startPanX = panX;
+            startPanY = panY;
+          }
         }
-      }
+      }, { passive: true });
 
-      function onMove(e) {
-        if (e.touches.length === 2 && startDist > 10) {
+      stage.addEventListener('touchmove', e => {
+        if (pdfMode === 'drive') return;
+        if (pinching && e.touches.length === 2 && startDist > 10) {
           if (e.cancelable) e.preventDefault();
           const factor = dist(e.touches) / startDist;
-          pinchPendingZoom = Math.min(3.5, Math.max(0.75, startZoom * factor));
-          if (pdfMode === 'image') {
-            const baseW = Math.max(280, stage.clientWidth - 16);
-            document.getElementById('viewerImgEl').style.width = Math.round(baseW * pinchPendingZoom) + 'px';
-          } else if (pdfMode === 'local') {
-            const c = document.getElementById('pdfCanvas');
-            c.style.transform = `scale(${pinchPendingZoom / startZoom})`;
-            c.style.transformOrigin = 'center top';
-          } else if (pdfMode === 'drive') {
-            const w = document.getElementById('pdfIframeWrap');
-            if (w) {
-              w.style.width = Math.round(pinchPendingZoom * 100) + '%';
-              w.style.height = Math.round(pinchPendingZoom * 100) + '%';
-            }
-          }
-          document.getElementById('pdfZoomResetBtn').textContent = Math.round(pinchPendingZoom * 100) + '%';
-        } else if (panActive && e.touches.length === 1 && drivePinchMode) {
+          liveScale = Math.min(4.0, Math.max(1.0, startZoom * factor));
+          const m = mid(e.touches);
+          panX = startPanX + (m.x - startMidX);
+          panY = startPanY + (m.y - startMidY);
+          if (pdfMode === 'image') clampPan(liveScale, stage);
+          scheduleFrame();
+        } else if (panning && e.touches.length === 1 && pdfMode === 'image') {
           if (e.cancelable) e.preventDefault();
-          stage.scrollLeft = panScrollX - (e.touches[0].clientX - panStartX);
-          stage.scrollTop = panScrollY - (e.touches[0].clientY - panStartY);
+          panX = startPanX + (e.touches[0].clientX - startMidX);
+          panY = startPanY + (e.touches[0].clientY - startMidY);
+          clampPan(pdfZoom, stage);
+          liveScale = pdfZoom;
+          scheduleFrame();
         }
-      }
+      }, { passive: false });
 
-      function onEnd() {
-        panActive = false;
-        if (pinchPendingZoom !== null) {
-          const finalZ = pinchPendingZoom;
-          pinchPendingZoom = null;
+      stage.addEventListener('touchend', () => {
+        panning = false;
+        if (pinching) {
+          pinching = false;
+          const finalZ = +liveScale.toFixed(2);
           startDist = 0;
-          const c = document.getElementById('pdfCanvas');
-          if (c) c.style.transform = '';
-          applyZoomChange(finalZ);
+          if (pdfMode === 'local') {
+            panX = 0;
+            panY = 0;
+            applyZoomChange(finalZ);
+          } else if (pdfMode === 'image') {
+            pdfZoom = finalZ;
+            clampPan(pdfZoom, stage);
+            applyGpuTransform(getActiveZoomTarget(), pdfZoom, true);
+            updatePdfControls();
+          }
         }
-      }
-
-      stage.addEventListener('touchstart', onStart, { passive: true });
-      stage.addEventListener('touchmove', onMove, { passive: false });
-      stage.addEventListener('touchend', onEnd, { passive: true });
-      if (ov) {
-        ov.addEventListener('touchstart', onStart, { passive: true });
-        ov.addEventListener('touchmove', onMove, { passive: false });
-        ov.addEventListener('touchend', onEnd, { passive: true });
-      }
+      }, { passive: true });
     })();
 
     document.getElementById('saveOfflinePdfBtn').addEventListener('click', () => {

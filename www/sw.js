@@ -1,4 +1,4 @@
-const CACHE_NAME = 'studyduo-v8';
+const CACHE_NAME = 'studyduo-v10';
 const ASSETS = [
   './',
   './index.html',
