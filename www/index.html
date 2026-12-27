@@ -647,6 +647,7 @@
         <!-- SSC Sub-Mode Bar -->
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
           <button type="button" data-smode="lectures" class="ssc-mode-btn rbx-btn rbx-btn-blue px-3.5 py-2 text-xs shrink-0">🎬 Lectures</button>
+          <button type="button" data-smode="syllabus" class="ssc-mode-btn rbx-btn rbx-btn-slate px-3.5 py-2 text-xs shrink-0">📚 Syllabus</button>
           <button type="button" data-smode="notes" class="ssc-mode-btn rbx-btn rbx-btn-slate px-3.5 py-2 text-xs shrink-0">📝 Notes</button>
           <button type="button" data-smode="files" class="ssc-mode-btn rbx-btn rbx-btn-slate px-3.5 py-2 text-xs shrink-0">📂 Files</button>
           <button type="button" data-smode="pyqs" class="ssc-mode-btn rbx-btn rbx-btn-slate px-3.5 py-2 text-xs shrink-0">🎯 SSC PYQs</button>
@@ -813,15 +814,51 @@
           </div>
           <div id="sscFormulaGrid" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
         </div>
+
+        <!-- PANEL 6: SSC BLUEPRINT SYLLABUS -->
+        <div id="ssc-panel-syllabus" class="hidden space-y-3">
+          <div class="rbx-card p-3.5 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="font-game text-sm sm:text-base font-bold text-white">📚 SSC CHSL 2027 Blueprint Syllabus</div>
+                <p class="text-[11px] text-slate-400 mt-0.5">Exact Tier 1 &amp; Tier 2 Map • Tap any topic to mark done</p>
+              </div>
+              <div class="text-right shrink-0">
+                <div id="sdSscSylPct" class="font-game text-sm font-extrabold text-emerald-400">0%</div>
+                <div id="sdSscSylCnt" class="text-[10px] font-semibold text-slate-400">0 / 0 done</div>
+              </div>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-900/90 border border-white/10 overflow-hidden">
+              <div id="sdSscSylBar" class="h-full rounded-full bg-gradient-to-r from-blue-500 via-indigo-400 to-emerald-400 transition-all duration-300" style="width:0%"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="rbx-inset p-2">
+                <div class="text-[10px] font-extrabold uppercase text-blue-300">Targets</div>
+                <div class="text-[11px] text-slate-200 mt-0.5 leading-snug">T1: <strong class="text-emerald-300">150+/200</strong> (15m lock)<br/>T2: <strong class="text-pink-300">320/360</strong> (90+ %ile)</div>
+              </div>
+              <div class="rbx-inset p-2">
+                <div class="text-[10px] font-extrabold uppercase text-amber-300">TCS → Eduquity</div>
+                <div class="text-[11px] text-slate-300 mt-0.5 leading-snug">Multi-statement • Assertion-reason • Deep NCERT GK • Tougher RC</div>
+              </div>
+            </div>
+          </div>
+          <div class="rbx-card p-3 space-y-2">
+            <div id="sdSscSylPills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+            <input id="sdSscSylSearch" type="text" placeholder="Search SSC syllabus topic..." class="w-full px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/10 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-blue-400" />
+          </div>
+          <div id="sdSscSylBody" class="space-y-2.5"></div>
+        </div>
       </section>
 
       <!-- ============ VIEW 3: B.COM 4TH SEM ============ -->
       <section id="view-bcom" class="hidden space-y-3">
         <!-- Sub-mode pills -->
-        <div class="flex items-center gap-2">
-          <button type="button" data-bmode="videos" class="bcom-mode-btn rbx-btn rbx-btn-blue px-4 py-2 text-xs">🎬 Lectures (26)</button>
-          <button type="button" data-bmode="radar" class="bcom-mode-btn rbx-btn rbx-btn-slate px-4 py-2 text-xs">🎯 PYQ Radar</button>
-          <button type="button" data-bmode="pdfs" class="bcom-mode-btn rbx-btn rbx-btn-slate px-4 py-2 text-xs">📂 PDF Vault</button>
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <button type="button" data-bmode="videos" class="bcom-mode-btn rbx-btn rbx-btn-blue px-3.5 py-2 text-xs shrink-0">🎬 Lectures (26)</button>
+          <button type="button" data-bmode="syllabus" class="bcom-mode-btn rbx-btn rbx-btn-slate px-3.5 py-2 text-xs shrink-0">📚 Syllabus</button>
+          <button type="button" data-bmode="routine" class="bcom-mode-btn rbx-btn rbx-btn-slate px-3.5 py-2 text-xs shrink-0">🗓️ Routine</button>
+          <button type="button" data-bmode="radar" class="bcom-mode-btn rbx-btn rbx-btn-slate px-3.5 py-2 text-xs shrink-0">🎯 PYQ Radar</button>
+          <button type="button" data-bmode="pdfs" class="bcom-mode-btn rbx-btn rbx-btn-slate px-3.5 py-2 text-xs shrink-0">📂 PDF Vault</button>
         </div>
 
         <!-- B.Com Videos -->
@@ -878,6 +915,51 @@
             </div>
           </div>
           <div id="bcomPdfVault" class="space-y-3"></div>
+        </div>
+
+        <!-- B.Com 4th Sem Syllabus -->
+        <div id="bcom-panel-syllabus" class="hidden space-y-3">
+          <div class="rbx-card p-3.5 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="font-game text-sm sm:text-base font-bold text-white">🎓 NBU B.Com 4th Sem Syllabus (FYUGP)</div>
+                <p class="text-[11px] text-slate-400 mt-0.5">All 6 official 2024–25 papers • Tap any unit to mark done</p>
+              </div>
+              <div class="text-right shrink-0">
+                <div id="sdBcomSylPct" class="font-game text-sm font-extrabold text-pink-400">0%</div>
+                <div id="sdBcomSylCnt" class="text-[10px] font-semibold text-slate-400">0 / 33 units</div>
+              </div>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-900/90 border border-white/10 overflow-hidden">
+              <div id="sdBcomSylBar" class="h-full rounded-full bg-gradient-to-r from-pink-500 via-purple-400 to-blue-400 transition-all duration-300" style="width:0%"></div>
+            </div>
+          </div>
+          <div class="rbx-card p-3 space-y-2.5">
+            <div id="sdBcomSylPills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+            <div id="sdBcomSylMeta" class="rbx-inset p-2.5 space-y-1"></div>
+          </div>
+          <div id="sdBcomSylBody" class="space-y-2.5"></div>
+        </div>
+
+        <!-- B.Com 4th Sem Weekly Class Routine (Surya Sen Mahavidyalaya) -->
+        <div id="bcom-panel-routine" class="hidden space-y-3">
+          <div class="rbx-card p-3.5 space-y-2.5">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-blue-500/25 text-blue-200 border border-blue-400/40">B.COM MDC · SEM IV</span>
+                <span class="text-[10px] font-bold text-slate-400">w.e.f. 02 Jan 2027</span>
+              </div>
+              <div class="font-game text-sm sm:text-base font-bold text-white mt-1">🗓️ Weekly Class Routine</div>
+              <div class="text-[11px] text-slate-400">Surya Sen Mahavidyalaya, Siliguri • Even Sem 2026–27</div>
+            </div>
+            <div id="sdRoutineDays" class="grid grid-cols-6 gap-1.5"></div>
+          </div>
+          <div id="sdRoutineDayHeader" class="flex items-center justify-between px-1"></div>
+          <div id="sdRoutineBody" class="space-y-2.5"></div>
+          <div class="rbx-inset p-3 text-[11px] text-slate-400 leading-relaxed">
+            <strong class="text-slate-200">Included Papers:</strong> Corporate Accounting (DSC B4) • Income Tax (DSC A4) • Digital Fluency (MIN 4 DSC) • ENVS (VAC MDC) • IDC 3: Gender Studies (GS) &amp; Microfinance (MFFI).<br/>
+            <span class="text-slate-500">All Major/Honours-only classes and other IDC 3 options are excluded.</span>
+          </div>
         </div>
       </section>
 
@@ -1262,7 +1344,6 @@
 
   <script>
         const SSC_VIDEOS = [
-      // MATHS (24)
       { id: 'm1', subject: 'Maths', topic: 'Number System', title: 'Number System संख्या पद्धति Class-1', channel: 'Gagan Pratap Maths', url: 'https://www.youtube.com/live/UcyVdjr-ObY?si=MNzKy37l0F-1V3Ml' },
       { id: 'm2', subject: 'Maths', topic: 'Square Roots', title: 'SQUARE ROOT IN 2 SECONDS', channel: 'PARMAR SSC', url: 'https://youtu.be/y4-V2pqavwE?si=Y1kF8AH3HDhvRWL8' },
       { id: 'm3', subject: 'Maths', topic: 'Percentages', title: 'Percentage Complete Class 1', channel: 'Gagan Pratap Maths', url: 'https://www.youtube.com/live/Mw24B9wr1Ss?si=RHIKURkL3KufU1th' },
@@ -1283,12 +1364,10 @@
       { id: 'm18', subject: 'Maths', topic: 'Geometry (Complete)', title: 'Geometry Complete 51 Hours', channel: 'Gagan Pratap Maths', url: 'https://youtu.be/EBYNCG2Q30A?si=64AGVK-gOESoqUKC' },
       { id: 'm19', subject: 'Maths', topic: 'Mensuration', title: 'Complete Mensuration 2D & 3D', channel: 'Gagan Pratap Maths', url: 'https://youtu.be/GBmwitkodwI?si=1FrBBRv0E31UDwgY' },
       { id: 'm20', subject: 'Maths', topic: 'Trigonometry', title: 'Trigonometry ONE SHOT Class 10 Ch 8', channel: 'Ritik Mishra - 9th & 10th', url: 'https://youtu.be/wdaBwIv7Jso?si=3vBblCqedAnabmqS' },
-      { id: 'm21', subject: 'Maths', topic: 'Height & Distance', title: 'Complete Height & Distance Zero to Hero', channel: 'Gagan Pratap Maths', url: 'https://youtu.be/Ndm8iZqKsx4?si=yzhJIBtZ1FQF60M2' },
       { id: 'm22', subject: 'Maths', topic: 'Complementary Angles', title: 'Complementary Angle', channel: 'SelectionWay Maths / Gagan Pratap Sir', url: 'https://youtu.be/x_sVpA0f540?si=IFNNLVgjrYMQ0NfV' },
+      { id: 'm21', subject: 'Maths', topic: 'Height & Distance', title: 'Complete Height & Distance Zero to Hero', channel: 'Gagan Pratap Maths', url: 'https://youtu.be/Ndm8iZqKsx4?si=yzhJIBtZ1FQF60M2' },
       { id: 'm23', subject: 'Maths', topic: 'Statistics', title: 'COMPLETE STATISTICS 3 घंटे में खत्म', channel: 'Vidyagram / Aditya Ranjan Sir', url: 'https://www.youtube.com/live/fz-Ldy6PaFc?si=o5PqArI1ODnwhNtT' },
       { id: 'm24', subject: 'Maths', topic: 'Probability', title: 'Complete Probability Basic to High Level', channel: 'Gagan Pratap Maths', url: 'https://youtu.be/OXfECwkl7Dc?si=lSwS6Ekq5Ixb6UGi' },
-
-      // ENGLISH (17)
       { id: 'e1', subject: 'English', topic: 'Vocabulary & Comprehension', title: 'Vocabulary + comprehension Class 01', channel: 'ENGLISH BY JAIDEEP SINGH', url: 'https://www.youtube.com/live/s6_UigF67b8?si=BLJD1BGJ0oZ-ox9A' },
       { id: 'e2', subject: 'English', topic: 'Complete Grammar', title: 'पूरा Grammar एक class में ! 10 Hour Nonstop', channel: 'English by Neetu Mam', url: 'https://youtu.be/T9uTC6esGJg?si=i6hjhj6_2ME-V5el' },
       { id: 'e3', subject: 'English', topic: 'Synonyms', title: 'SSC CGL 2026 ALL SYNONYMS', channel: 'ENGLISH BY JAIDEEP SINGH', url: 'https://www.youtube.com/live/0-tyxpAGMFo?si=6h_GMc1qhyuFM_pH' },
@@ -1306,8 +1385,6 @@
       { id: 'e15', subject: 'English', topic: 'Cloze Test', title: 'Cloze Test Full Concept 5 Marks पक्के', channel: 'English by Neetu Mam', url: 'https://www.youtube.com/live/iEPjTlDfjME?si=QA5U2WBbAw49joM1' },
       { id: 'e16', subject: 'English', topic: 'Reading Comprehension', title: 'SSC CGL 2026 Reading Comprehension 10 Marks Strategy', channel: 'Adda247 SSC Exams', url: 'https://www.youtube.com/live/g-ce9Dh87-0?si=BpkgqxrmdCB0EOFk' },
       { id: 'e17', subject: 'English', topic: 'Idioms & Phrases', title: 'Important Top 100 Idioms & Phrases', channel: 'English With Rani Mam', url: 'https://www.youtube.com/live/mkBeXAhPdF4?si=k62QFiK96Li0Be79' },
-
-      // GK (10)
       { id: 'g1', subject: 'GK', topic: 'History', title: 'HISTORY ONE SHOT LECTURE FOR SSC CGL 2026', channel: 'PARMAR SSC', url: 'https://www.youtube.com/live/LPuWoqQNUuM?si=oAmXC4_ldOhF3nVQ' },
       { id: 'g2', subject: 'GK', topic: 'Art & Culture: Architecture', title: 'Art & Culture Marathon – Indian Architecture', channel: 'Parcham Classes', url: 'https://www.youtube.com/live/kXkUOtILS5c?si=Ea6qsC64X8A6j3Vj' },
       { id: 'g3', subject: 'GK', topic: 'Art & Culture: Dance & Music', title: 'Art & Culture: Dance & Music Marathon', channel: 'Parcham Classes', url: 'https://www.youtube.com/live/WigRi2zKFkQ?si=RsFdtKkmFmyh7CJY' },
@@ -1318,37 +1395,35 @@
       { id: 'g8', subject: 'GK', topic: 'Indian Polity', title: 'POLITY BOMB SHOT FOR SSC CGL', channel: 'PARMAR SSC', url: 'https://www.youtube.com/live/8PMDYIdqjwE?si=nqt1bDUXYSyZOwFu' },
       { id: 'g9', subject: 'GK', topic: 'Science & Tech', title: 'SSC CPO / CHSL 2026 Science & Tech One Shot', channel: 'RWA SSC EXAMS / Rahul Paliwal Sir', url: 'https://www.youtube.com/live/gP4q1wqX2vg?si=-dVtb7PeL06mG8GG' },
       { id: 'g10', subject: 'GK', topic: 'Current Affairs', title: 'SSC CHSL 2026 MOST IMPORTANT CURRENT AFFAIRS', channel: 'PARMAR SSC', url: 'https://www.youtube.com/live/j7zexuW4iXU?si=LNh9N6a4LE0ppYS_' },
-
-      // REASONING (19)
       { id: 'r1', subject: 'Reasoning', topic: 'Analogy', title: 'Analogy – New Pattern One Shot (Apr 2026)', channel: 'Reasoning By Piyush Varshney', url: 'https://youtu.be/2x7GdSIsNTg?si=o0uxzKT0pnam_lgO' },
       { id: 'r2', subject: 'Reasoning', topic: 'Classification / Odd One Out', title: 'ODD ONE OUT One Shot – Day 6 (Jun 2026)', channel: 'Adda247 / Sahil Tiwari Sir', url: 'https://www.youtube.com/watch?v=teOZk2727u8' },
       { id: 'r3', subject: 'Reasoning', topic: 'Number Series', title: 'Number Series One Shot – Day 19 (Jun 2026)', channel: 'Adda247 / Sahil Tiwari Sir', url: 'https://www.youtube.com/watch?v=CKPSObDn8Ns' },
       { id: 'r4', subject: 'Reasoning', topic: 'Non-Verbal (Pattern / Embedded / Punched Hole)', title: 'Non Verbal Reasoning – All Types Tricks (Sep 2026)', channel: 'SSC Marathon 2026', url: 'https://www.youtube.com/watch?v=YfwfXSEvRnk' },
       { id: 'r5', subject: 'Reasoning', topic: 'Logical / Analytical Reasoning', title: 'Analytical Reasoning One Shot – FRB 2026 (Jun 2026)', channel: 'PARMAR SSC / Kamal Sir', url: 'https://www.youtube.com/watch?v=cgpdhnvP1E8' },
-      { id: 'r6', subject: 'Reasoning', topic: 'Syllogism (2026 One-Shot)', title: 'Syllogism One Shot – FRB 2026 (May 2026)', channel: 'PARMAR SSC / Kamal Sir', url: 'https://www.youtube.com/watch?v=JJztEJRxxVM' },
       { id: 'r7', subject: 'Reasoning', topic: 'Venn Diagrams', title: 'Venn Diagram Complete – 2026 (Feb 2026)', channel: 'Adda247 / Sahil Tiwari Sir', url: 'https://www.youtube.com/watch?v=X4YmUDRqu1I' },
       { id: 'r8', subject: 'Reasoning', topic: 'Coding-Decoding', title: 'Coding Decoding One Shot 2026 (Jun 2026)', channel: 'Reasoning By Piyush Varshney', url: 'https://www.youtube.com/watch?v=jOtk7JzaM_g' },
+      { id: 'r6', subject: 'Reasoning', topic: 'Syllogism (2026 One-Shot)', title: 'Syllogism One Shot – FRB 2026 (May 2026)', channel: 'PARMAR SSC / Kamal Sir', url: 'https://www.youtube.com/watch?v=JJztEJRxxVM' },
+      { id: 'r19', subject: 'Reasoning', topic: 'Syllogism (Backup Playlist)', title: 'Syllogism – By Piyush Varshney (Playlist)', channel: 'Reasoning By Piyush Varshney', url: 'https://youtube.com/playlist?list=PL9zUT-wt5ugq7Vx-IU7jjH1w4HMO6TIZT&si=jtSTqZ-p0GLRNU35', isPlaylist: true },
       { id: 'r9', subject: 'Reasoning', topic: 'Calendar', title: 'Calendar One Shot – Day 29 (Jul 2026)', channel: 'Adda247 / Sahil Tiwari Sir', url: 'https://www.youtube.com/watch?v=dsA9hkROmGE' },
       { id: 'r10', subject: 'Reasoning', topic: 'Clock', title: 'Clock Reasoning One Shot (Jan 2026)', channel: 'Reasoning By Piyush Varshney', url: 'https://www.youtube.com/watch?v=DmdHVxTVx9o' },
       { id: 'r11', subject: 'Reasoning', topic: 'Direction & Distance', title: 'Direction & Distance – New Pattern One Shot (Feb 2026)', channel: 'Reasoning By Piyush Varshney', url: 'https://www.youtube.com/watch?v=qShYJQWBkgk' },
-      { id: 'r12', subject: 'Reasoning', topic: 'Table-Based New Pattern', title: 'SSC EXAM Table Based New Pattern Question (Oct 2026)', channel: 'Reasoning By Piyush Varshney', url: 'https://www.youtube.com/watch?v=KaULRDeAwh4' },
-      { id: 'r13', subject: 'Reasoning', topic: 'Machine Input (Table-Based)', title: 'New Pattern – Machine Input (Oct 2026)', channel: 'Reasoning By Piyush Varshney', url: 'https://www.youtube.com/watch?v=mDbNTHaDwYY' },
       { id: 'r14', subject: 'Reasoning', topic: 'Blood Relation', title: 'Blood Relation – New Pattern One Shot (May 2026)', channel: 'Reasoning By Piyush Varshney', url: 'https://www.youtube.com/watch?v=6uUWbFxxWys' },
       { id: 'r15', subject: 'Reasoning', topic: 'Ranking', title: 'Ranking – New Pattern One Shot (May 2026)', channel: 'Reasoning By Piyush Varshney', url: 'https://www.youtube.com/watch?v=V-Z_USTfbW8' },
       { id: 'r16', subject: 'Reasoning', topic: 'Seating Arrangement', title: 'Seating Arrangement One Shot 2026 (Oct 2026)', channel: 'Reasoning By Piyush Varshney', url: 'https://www.youtube.com/watch?v=FGjE6310SfI' },
       { id: 'r17', subject: 'Reasoning', topic: 'Cube & Cuboid', title: 'Cube & Cuboid One Shot 2026 (Nov 2026)', channel: 'Reasoning By Piyush Varshney', url: 'https://www.youtube.com/watch?v=1-7_SES-k-Y' },
-      { id: 'r18', subject: 'Reasoning', topic: 'New-Pattern Mixed Mock', title: 'Reasoning Mock Test 09 – New Questions (Sep 2026)', channel: 'Reasoning By Piyush Varshney', url: 'https://www.youtube.com/watch?v=Apn75Mt2zSs' },
-      { id: 'r19', subject: 'Reasoning', topic: 'Syllogism (Backup Playlist)', title: 'Syllogism – By Piyush Varshney (Playlist)', channel: 'Reasoning By Piyush Varshney', url: 'https://youtube.com/playlist?list=PL9zUT-wt5ugq7Vx-IU7jjH1w4HMO6TIZT&si=jtSTqZ-p0GLRNU35', isPlaylist: true }
+      { id: 'r12', subject: 'Reasoning', topic: 'Table-Based New Pattern', title: 'SSC EXAM Table Based New Pattern Question (Oct 2026)', channel: 'Reasoning By Piyush Varshney', url: 'https://www.youtube.com/watch?v=KaULRDeAwh4' },
+      { id: 'r13', subject: 'Reasoning', topic: 'Machine Input (Table-Based)', title: 'New Pattern – Machine Input (Oct 2026)', channel: 'Reasoning By Piyush Varshney', url: 'https://www.youtube.com/watch?v=mDbNTHaDwYY' },
+      { id: 'r18', subject: 'Reasoning', topic: 'New-Pattern Mixed Mock', title: 'Reasoning Mock Test 09 – New Questions (Sep 2026)', channel: 'Reasoning By Piyush Varshney', url: 'https://www.youtube.com/watch?v=Apn75Mt2zSs' }
     ];
 
     // B.COM 4TH SEM CORPORATE ACCOUNTING (26 VERBATIM LINKS FROM CHAT HISTORY)
     const BCOM_VIDEOS = [
-      { id: 'b1', unit: 'Unit I', priority: '99% MUST DO', probNum: 99, title: 'Forfeiture & Re-Issue of Shares | Capital Reserve (Part 6)', channel: 'Chapter Commerce', note: 'Core foundation for NBU 12M share issue question — forfeiture, re-issue discount & Capital Reserve.', url: 'https://youtu.be/DDw2yrMhKUo?si=Aud2JR3U1T2cjyWt' },
       { id: 'b2', unit: 'Unit I', priority: '99% MUST DO', probNum: 99, title: 'Pro-Rata Allotment of Shares (Part 8 — Issue of Shares)', channel: 'Chapter Commerce', note: 'Directly matches NBU 10/10 guaranteed 12M pro-rata + forfeiture + Cash Book pattern.', url: 'https://youtu.be/OI7bKI_vjLA?si=c93QC8_2cpaBy7iw' },
+      { id: 'b1', unit: 'Unit I', priority: '99% MUST DO', probNum: 99, title: 'Forfeiture & Re-Issue of Shares | Capital Reserve (Part 6)', channel: 'Chapter Commerce', note: 'Core foundation for NBU 12M share issue question — forfeiture, re-issue discount & Capital Reserve.', url: 'https://youtu.be/DDw2yrMhKUo?si=Aud2JR3U1T2cjyWt' },
+      { id: 'b6', unit: 'Unit I', priority: 'THEORY (3M)', probNum: 30, title: 'Introduction to Underwriting of Shares & Debentures (Part 1)', channel: 'Chapter Commerce', note: 'Theory Focus — FYUGP syllabus limits underwriting to conceptual/short-note questions (3M).', url: 'https://youtu.be/tSqYGxnuu0E?si=-dKeEuV2HMCTPFbc' },
       { id: 'b3', unit: 'Unit I', priority: '65% HIGH (6M)', probNum: 65, title: 'Buyback of Shares — Complete Practical Playlist', channel: 'Hemal Sir', note: 'Asked as 6M practical in 2026 Major (Q2e) & 2022 Prog (Q5a) — focus on entries & CRR.', url: 'https://youtube.com/playlist?list=PL_JQUKZbOIhFqqhLuWWDWWOLqNYqkHKl3&si=RXYcp7yAxY6ckr-I', isPlaylist: true },
       { id: 'b4', unit: 'Unit I', priority: '65% HIGH (6M)', probNum: 65, title: 'Bonus & Rights Issue — One Shot (100% Coverage)', channel: 'CA Hardik Manchanda', note: 'Covers Bonus journal entries (2022 Hons 6M/3M) + Bonus vs. Rights theory (2026 Major & DSC).', url: 'https://www.youtube.com/live/e_U8AE8SNyo?si=ABJ2hk4snHBu2b8c' },
       { id: 'b5', unit: 'Unit I', priority: '65% HIGH (6M)', probNum: 65, title: 'Redemption of Preference Shares — One Shot', channel: 'CA Hardik Manchanda', note: 'Covers Section 55 provisions (asked almost every year) + fresh issue & CRR numericals.', url: 'https://www.youtube.com/live/fiqwE-sHJAw?si=PYeysvGYziFo-Ru-' },
-      { id: 'b6', unit: 'Unit I', priority: 'THEORY (3M)', probNum: 30, title: 'Introduction to Underwriting of Shares & Debentures (Part 1)', channel: 'Chapter Commerce', note: 'Theory Focus — FYUGP syllabus limits underwriting to conceptual/short-note questions (3M).', url: 'https://youtu.be/tSqYGxnuu0E?si=-dKeEuV2HMCTPFbc' },
       { id: 'b7', unit: 'Unit II', priority: '60% HIGH (12M/6M)', probNum: 60, title: 'Preparation of Final Accounts of Companies (Schedule III)', channel: 'Hemal Sir', note: 'Full playlist for Schedule III Statement of P&L & Balance Sheet (12M in 2026 DSC + 6M Proforma).', url: 'https://youtube.com/playlist?list=PL_JQUKZbOIhEhDdgFkmhceoRalLmt5xky&si=06_6p57yhH9bivQr', isPlaylist: true },
       { id: 'b8', unit: 'Unit III', priority: '85% VERY HIGH', probNum: 85, title: 'Valuation of Goodwill — One Shot (All Methods)', channel: 'Chapter Commerce', note: 'Average Profit, Super Profit & Capitalisation methods (2026 Major Q2b, 2024 Prog Q2).', url: 'https://youtu.be/VrUdRC8dYfc?si=0MdxhT_ErsUvLbPA' },
       { id: 'b9', unit: 'Unit III', priority: '85% VERY HIGH', probNum: 85, title: 'Valuation of Shares (Part 1) — Introduction, Purpose & Factors', channel: 'Chapter Commerce', note: 'Concept foundation + short-note theory for share valuation questions.', url: 'https://youtu.be/3eT73nH83NY?si=HJ1DOVAsjSaTV4F9' },
@@ -1356,10 +1431,6 @@
       { id: 'b11', unit: 'Unit III', priority: '85% VERY HIGH', probNum: 85, title: 'Valuation of Shares (Part 3) — Dividend Yield Method', channel: 'Chapter Commerce', note: 'Concept & numericals — directly tested in 2026 DSC Q2d (6M) & 2021 Hons Q5e (6M).', url: 'https://youtu.be/wJJz4MDT6IQ?si=2oiBfd7ZlJQQ8CiB' },
       { id: 'b12', unit: 'Unit III', priority: '85% VERY HIGH', probNum: 85, title: 'Valuation of Shares (Part 4) — Earning Capacity / Capitalisation', channel: 'Chapter Commerce', note: 'Completes Yield & Fair Value share valuation formulas for 6M/12M exams.', url: 'https://youtu.be/OmLT1lyH1Ts?si=uobTDMCLHbxg4tWC' },
       { id: 'b13', unit: 'Unit III', priority: 'PRACTICE', probNum: 50, title: 'Corporate Accounting Practice Series (Additional Playlist)', channel: 'YouTube Playlist', note: 'Extra practice playlist saved between Valuation of Shares and Amalgamation.', url: 'https://youtube.com/playlist?list=PL_KOL9-w4aaCPF-XK9YJ1v35BFA1hghkQ&si=vs51MyKBqLiq7YGZ', isPlaylist: true },
-      { id: 'b14', unit: 'Unit IV-A', priority: '75% HIGH', probNum: 75, title: 'Internal Reconstruction (Part 1) — Introduction & Journal Entries', channel: 'Chapter Commerce', note: 'Core Capital Reduction Account entries — matches 2026 Major Q2d, 2024 Prog Q4 & 2021 Hons Q2.', url: 'https://youtu.be/S1lcajBsDTA?si=WqO5HJ1f3nx__uA-' },
-      { id: 'b15', unit: 'Unit IV-A', priority: '75% HIGH', probNum: 75, title: 'Internal Reconstruction (Part 2) — Numericals & Journal Entries', channel: 'Chapter Commerce', note: 'Step-by-step numericals for writing off accumulated losses & fictitious assets.', url: 'https://youtu.be/Y63Qlga5DoU?si=U-z0hopqc5vs0lOa' },
-      { id: 'b16', unit: 'Unit IV-A', priority: '75% HIGH', probNum: 75, title: 'Internal Reconstruction (Part 3) — Practice Questions', channel: 'Chapter Commerce', note: 'Exam-style practice problems with share capital alteration & creditors sacrifice.', url: 'https://youtu.be/1wR15B5BS3c?si=7RxqSS2kFNIptXK1' },
-      { id: 'b17', unit: 'Unit IV-A', priority: '75% HIGH', probNum: 75, title: 'Internal Reconstruction (Part 4) — Most Important Numericals', channel: 'Chapter Commerce', note: 'High-yield exam revision sums (drafting a scheme is excluded in NBU syllabus).', url: 'https://youtu.be/AhTbPF3saz4?si=n0BIg9BQQfNmyovq' },
       { id: 'b18', unit: 'Unit IV-B', priority: '90% THEORY', probNum: 90, title: 'Amalgamation of Companies (Part 1) — Introduction in Detail', channel: 'Chapter Commerce', note: 'AS-14 conditions for Merger vs. Purchase — asked in almost every NBU theory section.', url: 'https://youtu.be/SyX4cO9pcVM?si=y18GJxfw8NVJxWSo' },
       { id: 'b19', unit: 'Unit IV-B', priority: '55% PRACTICAL', probNum: 55, title: 'Amalgamation of Companies (Part 2) — Accounting Treatment & Entries', channel: 'Chapter Commerce', note: 'Journal entries in Transferor & Transferee company books (Pooling vs. Purchase).', url: 'https://youtu.be/l5vE0-Xfgcw?si=DhsvXHMoowolhHig' },
       { id: 'b20', unit: 'Unit IV-B', priority: '55% PRACTICAL', probNum: 55, title: 'Amalgamation of Companies (Part 3) — Important Numericals', channel: 'Chapter Commerce', note: 'Full Purchase Consideration & ledger/journal problem solving.', url: 'https://youtu.be/H2rv8tewPUs?si=2Z6e_mMjCxcWUcyk' },
@@ -1368,7 +1439,11 @@
       { id: 'b23', unit: 'Unit IV-B', priority: 'OPTIONAL', probNum: 15, title: 'Amalgamation (Part 6) — Inter-Company Owings & Stock', channel: 'Chapter Commerce', note: 'Low Priority — NBU FYUGP syllabus explicitly excludes inter-company holdings.', url: 'https://youtu.be/rJB_6HU_PsA?si=fPpj86B09_tLgt43' },
       { id: 'b24', unit: 'Unit IV-B', priority: '55% PRACTICAL', probNum: 55, title: 'Amalgamation (Part 7) — Face Value vs. Market Value of Shares', channel: 'Chapter Commerce', note: 'Handling share issue at premium/market value in Purchase Consideration.', url: 'https://youtu.be/cyiotiIZrtM?si=35iL4oK0oHxs64d7' },
       { id: 'b25', unit: 'Unit IV-B', priority: '55% PRACTICAL', probNum: 55, title: 'Amalgamation (Part 8) — Problem of Fraction Shares', channel: 'Chapter Commerce', note: 'Handling cash settlement for fractional share entitlements during merger.', url: 'https://youtu.be/oaAZL2Thnps?si=oG_dxubHYw8ewrQa' },
-      { id: 'b26', unit: 'Unit IV-B', priority: '55% PRACTICAL', probNum: 55, title: 'Amalgamation (Part 9) — Intrinsic Value Method (Purchase Consideration)', channel: 'Chapter Commerce', note: 'Links Unit III share valuation with Unit IV Purchase Consideration calculations.', url: 'https://youtu.be/WDaIFOSTgss?si=YPa_LSk_YZ2HlhEP' }
+      { id: 'b26', unit: 'Unit IV-B', priority: '55% PRACTICAL', probNum: 55, title: 'Amalgamation (Part 9) — Intrinsic Value Method (Purchase Consideration)', channel: 'Chapter Commerce', note: 'Links Unit III share valuation with Unit IV Purchase Consideration calculations.', url: 'https://youtu.be/WDaIFOSTgss?si=YPa_LSk_YZ2HlhEP' },
+      { id: 'b14', unit: 'Unit IV-A', priority: '75% HIGH', probNum: 75, title: 'Internal Reconstruction (Part 1) — Introduction & Journal Entries', channel: 'Chapter Commerce', note: 'Core Capital Reduction Account entries — matches 2026 Major Q2d, 2024 Prog Q4 & 2021 Hons Q2.', url: 'https://youtu.be/S1lcajBsDTA?si=WqO5HJ1f3nx__uA-' },
+      { id: 'b15', unit: 'Unit IV-A', priority: '75% HIGH', probNum: 75, title: 'Internal Reconstruction (Part 2) — Numericals & Journal Entries', channel: 'Chapter Commerce', note: 'Step-by-step numericals for writing off accumulated losses & fictitious assets.', url: 'https://youtu.be/Y63Qlga5DoU?si=U-z0hopqc5vs0lOa' },
+      { id: 'b16', unit: 'Unit IV-A', priority: '75% HIGH', probNum: 75, title: 'Internal Reconstruction (Part 3) — Practice Questions', channel: 'Chapter Commerce', note: 'Exam-style practice problems with share capital alteration & creditors sacrifice.', url: 'https://youtu.be/1wR15B5BS3c?si=7RxqSS2kFNIptXK1' },
+      { id: 'b17', unit: 'Unit IV-A', priority: '75% HIGH', probNum: 75, title: 'Internal Reconstruction (Part 4) — Most Important Numericals', channel: 'Chapter Commerce', note: 'High-yield exam revision sums (drafting a scheme is excluded in NBU syllabus).', url: 'https://youtu.be/AhTbPF3saz4?si=n0BIg9BQQfNmyovq' }
     ];
 
     const PYQ_PATTERNS = [
@@ -2435,7 +2510,7 @@
         document.querySelectorAll('.ssc-mode-btn').forEach(b => {
           b.className = 'ssc-mode-btn rbx-btn px-3.5 py-2 text-xs shrink-0 ' + (b === btn ? 'rbx-btn-blue' : 'rbx-btn-slate');
         });
-        ['lectures', 'notes', 'files', 'pyqs', 'formulas'].forEach(p => {
+        ['lectures', 'syllabus', 'notes', 'files', 'pyqs', 'formulas'].forEach(p => {
           const el = document.getElementById('ssc-panel-' + p);
           if (el) el.classList.toggle('hidden', p !== mode);
         });
@@ -2845,10 +2920,11 @@
         sfxClick();
         const mode = btn.dataset.bmode;
         document.querySelectorAll('.bcom-mode-btn').forEach(b => {
-          b.className = 'bcom-mode-btn rbx-btn px-4 py-2 text-xs ' + (b === btn ? 'rbx-btn-blue' : 'rbx-btn-slate');
+          b.className = 'bcom-mode-btn rbx-btn px-3.5 py-2 text-xs shrink-0 ' + (b === btn ? 'rbx-btn-blue' : 'rbx-btn-slate');
         });
-        ['videos', 'radar', 'pdfs'].forEach(p => {
-          document.getElementById('bcom-panel-' + p).classList.toggle('hidden', p !== mode);
+        ['videos', 'syllabus', 'routine', 'radar', 'pdfs'].forEach(p => {
+          const el = document.getElementById('bcom-panel-' + p);
+          if (el) el.classList.toggle('hidden', p !== mode);
         });
       });
     });
@@ -4553,5 +4629,413 @@ document.getElementById('lockAppBtn').addEventListener('click',()=>{state.unlock
 const tick=()=>{checkLock();if(dailyRoll())renderAll()};setInterval(tick,30000);document.addEventListener('visibilitychange',tick);
 </script>
 <script>if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js").catch(()=>{});}</script>
+
+<script>
+(() => {
+  const SSC_SYL = {
+    maths: {
+      label: 'Maths', icon: '📐',
+      groups: [
+        { name: 'Number Systems', items: ['Whole Numbers', 'Decimals & Fractions', 'Relationship Between Numbers'] },
+        { name: 'Arithmetical Operations', items: ['Square Roots', 'Percentages', 'Averages', 'Simple Interest', 'Compound Interest', 'Profit & Loss', 'Discount', 'Partnership', 'Mixture & Alligation', 'Time & Distance', 'Boat & Stream', 'Time & Work', 'Pipe & Cistern'] },
+        { name: 'Algebra', items: ['Algebraic Identities', 'Elementary Surds', 'Graphs of Linear Equations'] },
+        { name: 'Geometry', items: ['Triangle: Centers', 'Triangle: Congruence', 'Triangle: Similarity', 'Circle: Chords', 'Circle: Tangents', 'Circle: Angles', 'Common Tangents', 'Geometric Figures'] },
+        { name: 'Mensuration', items: ['Triangles', 'Quadrilaterals', 'Regular Polygons', 'Circle', 'Prism', 'Cone', 'Cylinder', 'Sphere', 'Hemisphere', 'Rectangular Parallelepiped', 'Pyramid'] },
+        { name: 'Trigonometry', items: ['Trigonometric Ratios', 'Complementary Angles', 'Height & Distances', 'Trigonometric Identities'] },
+        { name: 'Statistics & Probability (Tier 2)', items: ['Histogram', 'Bar Diagram', 'Pie Chart', 'Mean', 'Median', 'Mode', 'Standard Deviation', 'Simple Probabilities'] }
+      ]
+    },
+    reasoning: {
+      label: 'Reason', icon: '🧩',
+      groups: [
+        { name: 'Analogy', items: ['Semantic Analogy', 'Symbolic / Number Analogy', 'Figural Analogy'] },
+        { name: 'Classification', items: ['Semantic Classification', 'Symbolic / Number Classification', 'Figural Classification'] },
+        { name: 'Series', items: ['Number Series', 'Semantic Series'] },
+        { name: 'Pattern Recognition', items: ['Punched Hole (Folding & Unfolding)', 'Figural Pattern (Folding & Completion)', 'Embedded Figures'] },
+        { name: 'Logical Reasoning', items: ['Critical Thinking', 'Problem Solving', 'Decision Making', 'Drawing Inferences'] },
+        { name: 'Other Topics', items: ['Venn Diagrams', 'Space Orientation', 'Trends', 'Emotional Intelligence', 'Social Intelligence', 'Word Building', 'Coding-Decoding', 'Numerical Operations', 'Syllogism', 'Calendar', 'Clock', 'Direction & Distance'] }
+      ]
+    },
+    english: {
+      label: 'English', icon: '📖',
+      groups: [
+        { name: 'Vocabulary & Grammar', items: ['Vocabulary', 'Grammar', 'Synonyms', 'Antonyms', 'Homonyms', 'One-word Substitution', 'Spellings / Mis-spelt Words'] },
+        { name: 'Sentence Structure', items: ['Spot the Error', 'Sentence Improvement', 'Fill in the Blanks', 'Shuffling of Sentence Parts', 'Active / Passive Voice', 'Direct / Indirect Narration', 'Sentence Structure'] },
+        { name: 'Comprehension', items: ['Cloze Passage', 'Comprehension Passage', 'Idioms and Phrases'] }
+      ]
+    },
+    gk: {
+      label: 'GK', icon: '🌍',
+      groups: [
+        { name: 'History', items: ['Ancient India', 'Medieval India', 'Modern India'] },
+        { name: 'Culture', items: ['Art', 'Architecture', 'Literature', 'Music', 'Dance', 'Festivals'] },
+        { name: 'Geography', items: ['Physical Geography', 'Indian Geography', 'World Geography'] },
+        { name: 'Economy', items: ['Indian Economy', 'Economic Development', 'Poverty', 'Demographics', 'Social Sector Initiatives'] },
+        { name: 'Indian Polity', items: ['Polity', 'Constitution', 'Governance', 'Public Policy', 'Rights Issues', 'Panchayati Raj'] },
+        { name: 'Scientific Research', items: ['General Scientific Phenomena', 'Recent Developments', 'Science & Tech Current Affairs'] },
+        { name: 'Current Affairs', items: ['National Events', 'International Events'] }
+      ]
+    },
+    computer: {
+      label: 'Computer', icon: '💻',
+      groups: [
+        { name: 'Computer Basics', items: ['Organization of Computer', 'CPU', 'Input / Output Devices', 'Memory', 'Backup Devices', 'Ports', 'Windows Explorer', 'Keyboard Shortcuts'] },
+        { name: 'Software', items: ['Windows Operating System', 'MS Word', 'MS Excel', 'PowerPoint'] }
+      ]
+    }
+  };
+
+  const BCOM_SYL = [
+    {
+      id: 'corp', short: 'Corp. A/c', icon: '📊', name: 'Corporate Accounting',
+      code: 'COMDSCB404 (MDC) / ACFIMAJ408 (Major)',
+      marks: '80 Marks = 60 SEE + 20 Tutorial • 4 Credits • 50L',
+      units: [
+        { id: 'bc1', unit: 'Unit I', title: 'Issue & Redemption of Shares', mdc: '', topics: 'Pro-rata allotment, Forfeiture & Reissue, Depository, Book Building, Underwriting, Buyback, Bonus & Rights Issue, Redemption of Preference Shares.' },
+        { id: 'bc2', unit: 'Unit II', title: 'Company Final Accounts', mdc: '', topics: 'Preparation of Profit & Loss Account and Balance Sheet of corporate entities as per Schedule III.' },
+        { id: 'bc3', unit: 'Unit III', title: 'Valuation of Goodwill & Shares', mdc: '', topics: 'Concepts, need, factors, and calculation methods for Goodwill and Equity Shares.' },
+        { id: 'bc4', unit: 'Unit IV', title: 'Amalgamation & Reconstruction', mdc: '', topics: 'Amalgamation (AS-14, excl. inter-company holdings) & Internal Reconstruction (excl. scheme).' },
+        { id: 'bc5', unit: 'Unit V', title: 'Holding Companies (AS-21)', mdc: 'Major Only — Skip for MDC', topics: 'Consolidated financial statements under AS-21 (excluded from MDC syllabus).' }
+      ]
+    },
+    {
+      id: 'tax', short: 'Income Tax', icon: '🧾', name: 'Income Tax Law & Practice',
+      code: 'COMDSCA404 (MDC) / ACFIMAJ407 (Major)',
+      marks: '80 Marks = 60 SEE + 20 Tutorial • 4 Credits • Old & New Regime',
+      units: [
+        { id: 'bt1', unit: 'Unit I', title: 'Introduction & Basic Concepts', mdc: '', topics: 'Income, Agricultural Income, Person, Assessee, AY, PY, GTI, Total Income, MMR, and PAN.' },
+        { id: 'bt2', unit: 'Unit II', title: 'Residential Status & Scope', mdc: '', topics: 'Determination of residential status, scope of total income, and exempted incomes u/s 10.' },
+        { id: 'bt3', unit: 'Unit III', title: 'Computation of Income — Part I', mdc: '', topics: 'Income under the heads: Salaries and Income from House Property.' },
+        { id: 'bt4', unit: 'Unit IV', title: 'Computation of Income — Part II', mdc: '', topics: 'Profits & Gains of Business or Profession (PGBP), Capital Gains, and Income from Other Sources.' },
+        { id: 'bt5', unit: 'Unit V', title: 'Total Income & Tax Liability', mdc: 'Major Only — Skip for MDC', topics: 'Deductions, clubbing, set-off, and final tax liability computation (excluded from MDC).' }
+      ]
+    },
+    {
+      id: 'dig', short: 'Digital Flu.', icon: '💻', name: 'Digital Fluency',
+      code: 'COMDMIN404 (MDC) / ACFIMIN404 (Minor-4)',
+      marks: '80 Marks = 60 SEE + 20 Tutorial • 4 Credits • 50L',
+      units: [
+        { id: 'bd1', unit: 'Unit I', title: 'Digital Fluency & Word Processing', mdc: '', topics: 'Templates, formatting, spell check, tables, pictures/video, and Mail Merge.' },
+        { id: 'bd2', unit: 'Unit II', title: 'Spreadsheet & Business Applications', mdc: '', topics: 'Formulas, charts/graphs, math, statistical, financial, logical & lookup functions.' },
+        { id: 'bd3', unit: 'Unit III', title: 'Preparing Presentations', mdc: '', topics: 'Slides, tables/media, Design themes, Transitions, Animations & Slideshow setup.' },
+        { id: 'bd4', unit: 'Unit IV', title: 'DBMS & Big Data Analytics', mdc: '', topics: 'Data/Info/Knowledge, Logical vs Physical, DBA, Models, Languages; Big Data objectives, benefits & process.' },
+        { id: 'bd5', unit: 'Unit V', title: 'Artificial Intelligence & Cyber Security', mdc: '', topics: 'Turing Test, AI Domains, Expert Systems; Cyber attacks, defense elements & prevention.' }
+      ]
+    },
+    {
+      id: 'env', short: 'Env. Ed (VAC)', icon: '🌿', name: 'Environmental Education',
+      code: 'ENVEVSE001 / ENVEVAC001 (VAC)',
+      marks: '80 Marks = 60 MCQ + 10 Field Work + 5 IA + 5 Att. • 4 Credits',
+      units: [
+        { id: 'be1', unit: 'Unit 1 [6L]', title: 'Environmental Education & SDGs', mdc: '', topics: 'Meaning, scope, multidisciplinary nature, and Sustainable Development Goals (SDGs).' },
+        { id: 'be2', unit: 'Unit 2 [9L]', title: 'Natural Resources', mdc: '', topics: 'Biotic/Abiotic resources: Forest, Water, Soil & Mineral resources and conservation.' },
+        { id: 'be3', unit: 'Unit 3 [9L]', title: 'Ecosystems & Ecosystem Services', mdc: '', topics: 'Structure, energy flow, food chains, food webs & ecological pyramids.' },
+        { id: 'be4', unit: 'Unit 4 [9L]', title: 'Biodiversity & Conservation', mdc: '', topics: 'Hotspots, threats, endemic species, and in-situ vs ex-situ conservation.' },
+        { id: 'be5', unit: 'Unit 5 [12L]', title: 'Environmental Pollution & Management', mdc: '', topics: 'Air (AQI), Water, Soil/Solid Waste, Noise, Thermal & Radioactive pollution.' },
+        { id: 'be6', unit: 'Unit 6 [8L]', title: 'Social Issues & Environment', mdc: '', topics: 'Climate change, acid rain, ozone depletion, disasters, rainwater harvesting & movements.' },
+        { id: 'be7', unit: 'Unit 7 [7L]', title: 'Treaties, Legislation & Field Work (10M)', mdc: '', topics: 'CBD, CITES, Ramsar, Montreal, Kyoto, Paris; Wildlife 1972, Water 1974, Forest 1980, Air 1981, EPA 1986, BDA 2002; UNEP, IUCN, UNESCO, IPCC + Field Project.' }
+      ]
+    },
+    {
+      id: 'gen', short: 'Gender (IDC)', icon: '⚖️', name: 'Gender Studies',
+      code: 'SOC5IDC436 (IDC-3)',
+      marks: '60 Marks = 40 MCQ + 20 Tutorial • 3 Credits',
+      units: [
+        { id: 'bg1', unit: 'Unit 1', title: 'Introduction to Gender Studies', mdc: '', topics: 'Concept, scope, importance, and contemporary challenges of Gender Studies.' },
+        { id: 'bg2', unit: 'Unit 2', title: 'Fundamental Concepts', mdc: '', topics: 'Sex vs Gender, social construction, masculinity/femininity, patriarchy, discrimination, stratification & identity.' },
+        { id: 'bg3', unit: 'Unit 3', title: 'Gender Socialisation', mdc: '', topics: 'Concept of gender socialisation and key agents: Family, Education & Media.' },
+        { id: 'bg4', unit: 'Unit 4', title: 'Gender Differences & Inequalities', mdc: '', topics: 'Intersection with class, caste, family relations & gendered division of labour.' },
+        { id: 'bg5', unit: 'Unit 5', title: 'Gender-Based Violence', mdc: '', topics: 'Domestic violence, sexual harassment, rape/marital rape, trafficking, femicide, acid attack, CSA, cyber violence & honour killing.' },
+        { id: 'bg6', unit: 'Unit 6', title: 'Gender & Law', mdc: '', topics: 'Articles 14, 15(1)/(3), 16/16(4); Hindu Marriage Act 1955, Special Marriage Act 1954, PCMA 2005, Equal Remuneration Act 1976, POCSO & POSH Act 2013.' }
+      ]
+    },
+    {
+      id: 'mfi', short: 'Microfin (IDC)', icon: '🏦', name: 'Microfinance & Financial Inclusion',
+      code: 'SOC1IDC432 (IDC-3)',
+      marks: '60 Marks = 40 MCQ + 20 Tutorial • 3 Credits',
+      units: [
+        { id: 'bm1', unit: 'Module I [9h]', title: 'Microfinance & Development', mdc: '', topics: 'Microfinance as a development tool, evolution in India, products, regulations & livelihood.' },
+        { id: 'bm2', unit: 'Module II [9h]', title: 'Microfinance Models', mdc: '', topics: 'SHGs, Grameen, ROSCA/Chit Funds, Village/Intermediary/Co-op/Community Banking, SHG vs JLG & SHG-Bank Linkages.' },
+        { id: 'bm3', unit: 'Module III [9h]', title: 'Microfinance & Financial Inclusion', mdc: '', topics: 'Financial literacy, financial counselling & inclusive outreach.' },
+        { id: 'bm4', unit: 'Module IV [9h]', title: 'Sources of Rural Credit', mdc: '', topics: 'Non-institutional (moneylenders) & institutional (Cooperatives, RRBs, Commercial Banks, NABARD).' },
+        { id: 'bm5', unit: 'Module V [9h]', title: 'Financial Inclusion Schemes (+15h Tut.)', mdc: '', topics: 'PMJDY, APY, PMMY, SSY, PMSY, and RBI financial inclusion programmes.' }
+      ]
+    }
+  ];
+
+  const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const ROUTINE = {
+    Mon: {
+      title: 'Monday', meta: '4 classes • 10 AM – 3 PM',
+      slots: [
+        { time: '10:00 – 11:00', subject: 'Corporate Accounting', detail: 'DSC B4 (CA) • Faculty BP', rooms: ['N13'], color: '#3b82f6' },
+        { time: '11:00 – 12:00', subject: 'Digital Fluency', detail: 'MIN 4 DSC (DF) • Faculty SM', rooms: ['N3'], color: '#a855f7' },
+        { time: '12:00 – 01:00', subject: 'Gender Studies (IDC 3)', detail: 'GS • Faculty SR', rooms: ['A2'], color: '#f43f5e' },
+        { time: '02:00 – 03:00', subject: 'Income Tax', detail: 'DSC A4 (IT) • Faculty SC', rooms: ['N14'], color: '#10b981' }
+      ]
+    },
+    Tue: {
+      title: 'Tuesday', meta: '2 classes • 10 AM – 2 PM',
+      slots: [
+        { time: '10:00 – 11:00', subject: 'Income Tax', detail: 'DSC A4 (IT) • Faculty SC', rooms: ['N13'], color: '#10b981' },
+        { time: '01:00 – 02:00', subject: 'ENVS (VAC MDC)', detail: 'Sc + Comm • Faculty ND', rooms: ['N3'], color: '#f59e0b' }
+      ]
+    },
+    Wed: {
+      title: 'Wednesday', meta: '5 slots • 10 AM – 3 PM',
+      slots: [
+        { time: '10:00 – 11:00', subject: 'Corporate Accounting', detail: 'DSC B4 (CA) • Faculty SD', rooms: ['N3'], color: '#3b82f6' },
+        { time: '11:00 – 12:00', subject: 'ENVS (VAC MDC)', detail: 'Sc + Comm • Faculty RD', rooms: ['N3'], color: '#f59e0b' },
+        { time: '12:00 – 01:00', subject: 'Income Tax', detail: 'DSC A4 (IT) • Faculty BP', rooms: ['N13'], color: '#10b981' },
+        { time: '01:00 – 02:00', subject: 'IDC 3 • GS / Microfinance', detail: 'Gender Studies (GS) • Faculty SR (A8)\nMicrofinance (MFFI) • Faculty RP (A2)', rooms: ['A8', 'A2'], color: '#f43f5e' },
+        { time: '02:00 – 03:00', subject: 'Digital Fluency', detail: 'MIN 4 DSC (DF) • Faculty SM', rooms: ['N14'], color: '#a855f7' }
+      ]
+    },
+    Thu: {
+      title: 'Thursday', meta: '4 classes • 11 AM – 4 PM',
+      slots: [
+        { time: '11:00 – 12:00', subject: 'Digital Fluency', detail: 'MIN 4 DSC (DF) • Faculty SM', rooms: ['N1'], color: '#a855f7' },
+        { time: '12:00 – 01:00', subject: 'ENVS (VAC MDC)', detail: 'Sc + Comm • Faculty RD', rooms: ['N2'], color: '#f59e0b' },
+        { time: '01:00 – 02:00', subject: 'Income Tax', detail: 'DSC A4 (IT) • Faculty BP', rooms: ['N13'], color: '#10b981' },
+        { time: '03:00 – 04:00', subject: 'Corporate Accounting', detail: 'DSC B4 (CA) • Faculty BP', rooms: ['N13'], color: '#3b82f6' }
+      ]
+    },
+    Fri: {
+      title: 'Friday', meta: 'IDC 3 only • 2 PM – 3 PM',
+      slots: [
+        { time: '02:00 – 03:00', subject: 'IDC 3 • GS / Microfinance', detail: 'Gender Studies (GS) • Faculty SM (A8)\nMicrofinance (MFFI) • Faculty LS (K24)', rooms: ['A8', 'K24'], color: '#f43f5e' }
+      ]
+    },
+    Sat: {
+      title: 'Saturday', meta: '2 classes • 11 AM – 3 PM',
+      slots: [
+        { time: '11:00 – 12:00', subject: 'Corporate Accounting', detail: 'DSC B4 (CA) • Faculty SD', rooms: ['N1'], color: '#3b82f6' },
+        { time: '02:00 – 03:00', subject: 'ENVS (VAC MDC)', detail: 'Sc + Comm • Faculty ND', rooms: ['A4'], color: '#f59e0b' }
+      ]
+    }
+  };
+
+  const STORE_KEY = 'studyduo_syllabus_progress_v1';
+  let doneSsc = {};
+  let doneBcom = {};
+  let activeSscSub = 'maths';
+  let sscSearch = '';
+  let activeBcomSub = 'corp';
+  const todayIdx = new Date().getDay();
+  let activeDay = (todayIdx >= 1 && todayIdx <= 6) ? DAYS[todayIdx - 1] : 'Mon';
+
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && typeof p === 'object') {
+        doneSsc = p.doneSsc || {};
+        doneBcom = p.doneBcom || {};
+      }
+    }
+  } catch (_) {}
+
+  function persist() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ doneSsc, doneBcom })); } catch (_) {}
+  }
+
+  function renderSscSyl() {
+    const pctEl = document.getElementById('sdSscSylPct');
+    const cntEl = document.getElementById('sdSscSylCnt');
+    const barEl = document.getElementById('sdSscSylBar');
+    const pillsEl = document.getElementById('sdSscSylPills');
+    const bodyEl = document.getElementById('sdSscSylBody');
+    if (!pillsEl || !bodyEl) return;
+
+    let total = 0, done = 0;
+    Object.keys(SSC_SYL).forEach(k => {
+      SSC_SYL[k].groups.forEach((g, gi) => {
+        g.items.forEach((_, ii) => { total++; if (doneSsc[k + '_' + gi + '_' + ii]) done++; });
+      });
+    });
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    if (pctEl) pctEl.textContent = pct + '%';
+    if (cntEl) cntEl.textContent = done + ' / ' + total + ' done';
+    if (barEl) barEl.style.width = pct + '%';
+
+    pillsEl.innerHTML = Object.keys(SSC_SYL).map(k => {
+      const s = SSC_SYL[k];
+      return '<button type="button" data-sdssc-sub="' + k + '" class="rbx-btn ' + (activeSscSub === k ? 'rbx-btn-blue' : 'rbx-btn-slate') + ' px-3 py-1.5 text-[11px] shrink-0">' + s.icon + ' ' + s.label + '</button>';
+    }).join('');
+
+    const q = sscSearch.trim().toLowerCase();
+    const subj = SSC_SYL[activeSscSub];
+    const htmlStr = subj.groups.map((g, gi) => {
+      const matched = g.items.map((item, ii) => ({ item, id: activeSscSub + '_' + gi + '_' + ii }))
+        .filter(x => !q || x.item.toLowerCase().includes(q) || g.name.toLowerCase().includes(q));
+      if (!matched.length) return '';
+      const gDone = matched.filter(x => doneSsc[x.id]).length;
+      return '<div class="rbx-card p-3 space-y-2">' +
+        '<div class="flex items-center justify-between border-b border-white/10 pb-1.5">' +
+          '<div class="font-game text-xs sm:text-sm font-bold text-blue-300">' + (gi + 1) + '. ' + g.name + '</div>' +
+          '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-lg bg-white/10 text-slate-300">' + gDone + '/' + matched.length + '</span>' +
+        '</div>' +
+        '<div class="space-y-1.5">' +
+          matched.map(x => {
+            const ok = !!doneSsc[x.id];
+            return '<button type="button" data-sdssc-toggle="' + x.id + '" class="w-full text-left flex items-center gap-2.5 p-2 rounded-xl border transition ' + (ok ? 'bg-emerald-500/10 border-emerald-400/30' : 'bg-slate-900/60 border-white/5') + '">' +
+              '<span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-black shrink-0 ' + (ok ? 'bg-emerald-400 text-slate-950' : 'border-2 border-slate-500 text-transparent') + '">✓</span>' +
+              '<span class="text-xs font-semibold ' + (ok ? 'line-through text-slate-400' : 'text-slate-100') + '">' + x.item + '</span>' +
+            '</button>';
+          }).join('') +
+        '</div></div>';
+    }).filter(Boolean).join('');
+
+    bodyEl.innerHTML = htmlStr || '<div class="rbx-card p-4 text-center text-xs text-slate-400">No matching SSC syllabus topics.</div>';
+  }
+
+  function renderBcomSyl() {
+    const pctEl = document.getElementById('sdBcomSylPct');
+    const cntEl = document.getElementById('sdBcomSylCnt');
+    const barEl = document.getElementById('sdBcomSylBar');
+    const pillsEl = document.getElementById('sdBcomSylPills');
+    const metaEl = document.getElementById('sdBcomSylMeta');
+    const bodyEl = document.getElementById('sdBcomSylBody');
+    if (!pillsEl || !bodyEl) return;
+
+    let total = 0, done = 0;
+    BCOM_SYL.forEach(s => s.units.forEach(u => { total++; if (doneBcom[u.id]) done++; }));
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    if (pctEl) pctEl.textContent = pct + '%';
+    if (cntEl) cntEl.textContent = done + ' / ' + total + ' units';
+    if (barEl) barEl.style.width = pct + '%';
+
+    pillsEl.innerHTML = BCOM_SYL.map(s =>
+      '<button type="button" data-sdbcom-sub="' + s.id + '" class="rbx-btn ' + (activeBcomSub === s.id ? 'rbx-btn-pink' : 'rbx-btn-slate') + ' px-3 py-1.5 text-[11px] shrink-0">' + s.icon + ' ' + s.short + '</button>'
+    ).join('');
+
+    const subj = BCOM_SYL.find(s => s.id === activeBcomSub) || BCOM_SYL[0];
+    const sDone = subj.units.filter(u => doneBcom[u.id]).length;
+    if (metaEl) {
+      metaEl.innerHTML =
+        '<div class="flex items-start justify-between gap-2">' +
+          '<div><div class="font-game text-sm font-bold text-white">' + subj.icon + ' ' + subj.name + '</div>' +
+          '<div class="text-[11px] font-semibold text-blue-300">' + subj.code + '</div></div>' +
+          '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-lg bg-pink-500/20 text-pink-200 border border-pink-400/35 shrink-0">' + sDone + '/' + subj.units.length + '</span>' +
+        '</div>' +
+        '<div class="text-[11px] text-slate-300">' + subj.marks + '</div>';
+    }
+
+    bodyEl.innerHTML = subj.units.map(u => {
+      const ok = !!doneBcom[u.id];
+      return '<div class="rbx-card p-3 flex items-start gap-2.5 ' + (ok ? 'opacity-80' : '') + '">' +
+        '<button type="button" data-sdbcom-toggle="' + u.id + '" class="w-7 h-7 mt-0.5 rounded-full flex items-center justify-center text-xs font-black shrink-0 ' + (ok ? 'bg-emerald-400 text-slate-950' : 'border-2 border-slate-500 bg-slate-900/70 text-transparent') + '">✓</button>' +
+        '<div class="min-w-0 flex-1">' +
+          '<div class="flex flex-wrap items-center gap-1.5 mb-1">' +
+            '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-purple-500/25 text-purple-200 border border-purple-400/35">' + u.unit + '</span>' +
+            (u.mdc ? '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-400/40">⚠️ ' + u.mdc + '</span>' : '') +
+          '</div>' +
+          '<div class="font-game text-sm font-bold ' + (ok ? 'line-through text-slate-400' : 'text-white') + '">' + u.title + '</div>' +
+          '<p class="text-[11px] text-slate-300 mt-0.5 leading-relaxed">' + u.topics + '</p>' +
+        '</div></div>';
+    }).join('');
+  }
+
+  function renderRoutine() {
+    const daysEl = document.getElementById('sdRoutineDays');
+    const hdrEl = document.getElementById('sdRoutineDayHeader');
+    const bodyEl = document.getElementById('sdRoutineBody');
+    if (!daysEl || !bodyEl) return;
+
+    daysEl.innerHTML = DAYS.map(d =>
+      '<button type="button" data-sd-rday="' + d + '" class="py-1.5 rounded-xl text-xs font-extrabold border transition ' +
+      (activeDay === d ? 'bg-gradient-to-b from-pink-400 to-pink-600 text-white border-pink-300/60 shadow' : 'bg-slate-900/80 text-slate-300 border-white/10') +
+      '">' + d + '</button>'
+    ).join('');
+
+    const dayObj = ROUTINE[activeDay] || ROUTINE.Mon;
+    if (hdrEl) {
+      hdrEl.innerHTML = '<span class="font-game text-sm font-bold text-white uppercase tracking-wide">' + dayObj.title + '</span>' +
+        '<span class="text-[11px] font-bold text-blue-300">' + dayObj.meta + '</span>';
+    }
+
+    bodyEl.innerHTML = dayObj.slots.map(s =>
+      '<div class="rbx-card p-3 flex items-center justify-between gap-3" style="border-left:4px solid ' + s.color + ';">' +
+        '<div class="min-w-0 flex-1 space-y-1">' +
+          '<div class="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-white/10 text-slate-200">⏰ ' + s.time + '</div>' +
+          '<div class="font-game text-sm font-bold text-white leading-snug">' + s.subject + '</div>' +
+          '<div class="text-[11px] text-slate-300 whitespace-pre-line leading-snug">' + s.detail + '</div>' +
+        '</div>' +
+        '<div class="flex flex-col gap-1 shrink-0">' +
+          s.rooms.map(r => '<span class="px-2.5 py-1 rounded-xl text-xs font-extrabold border border-white/15 bg-slate-900/80 text-white text-center">' + r + '</span>').join('') +
+        '</div>' +
+      '</div>'
+    ).join('');
+  }
+
+  document.addEventListener('click', (e) => {
+    const sSub = e.target.closest('[data-sdssc-sub]');
+    if (sSub) { activeSscSub = sSub.getAttribute('data-sdssc-sub'); renderSscSyl(); return; }
+    const sTog = e.target.closest('[data-sdssc-toggle]');
+    if (sTog) { const id = sTog.getAttribute('data-sdssc-toggle'); doneSsc[id] = !doneSsc[id]; persist(); renderSscSyl(); return; }
+    const bSub = e.target.closest('[data-sdbcom-sub]');
+    if (bSub) { activeBcomSub = bSub.getAttribute('data-sdbcom-sub'); renderBcomSyl(); return; }
+    const bTog = e.target.closest('[data-sdbcom-toggle]');
+    if (bTog) { const id = bTog.getAttribute('data-sdbcom-toggle'); doneBcom[id] = !doneBcom[id]; persist(); renderBcomSyl(); return; }
+    const rDay = e.target.closest('[data-sd-rday]');
+    if (rDay) { activeDay = rDay.getAttribute('data-sd-rday'); renderRoutine(); return; }
+  });
+
+  document.addEventListener('input', (e) => {
+    if (e.target && e.target.id === 'sdSscSylSearch') {
+      sscSearch = e.target.value;
+      renderSscSyl();
+    }
+  });
+
+  window.addEventListener('DOMContentLoaded', () => {
+    renderSscSyl();
+    renderBcomSyl();
+    renderRoutine();
+  });
+})();
+</script>
+
+<script>
+(() => {
+  // Auto-injected by GitHub Actions build-apk.yml on every build — COMPULSORY UPDATE MODAL
+  const CURRENT_BUILD = Number('__STUDYDUO_BUILD__') || 0;
+  const API_URL = 'https://api.github.com/repos/abhishekhs942-cloud/mimi-study/releases/latest';
+  if (!CURRENT_BUILD) return;
+
+  async function checkAppUpdate() {
+    if (navigator.onLine === false) return;
+    try {
+      const res = await fetch(API_URL + '?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const tag = String(data.tag_name || '').replace(/[^\d]/g, '');
+      const latestBuild = Number(tag) || 0;
+      if (latestBuild <= CURRENT_BUILD) return;
+      const asset = (data.assets || []).find(a => String(a.name || '').toLowerCase().endsWith('.apk'));
+      const apkUrl = asset ? asset.browser_download_url : (data.html_url || '');
+      if (!apkUrl || document.getElementById('sdCompulsoryUpdateModal')) return;
+
+      const overlay = document.createElement('div');
+      overlay.id = 'sdCompulsoryUpdateModal';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(7,10,20,0.94);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:18px;font-family:system-ui,-apple-system,sans-serif;';
+      overlay.innerHTML =
+        '<div style="width:100%;max-width:360px;background:linear-gradient(180deg,#222d49,#192238);border:2px solid #f472b6;border-radius:24px;padding:22px 18px;text-align:center;color:#fff;box-shadow:0 24px 60px rgba(0,0,0,0.7);">' +
+          '<div style="width:56px;height:56px;margin:0 auto 12px;border-radius:16px;background:linear-gradient(135deg,#ec4899,#3b82f6);display:flex;align-items:center;justify-content:center;font-size:26px;border:2px solid rgba(255,255,255,0.25);">🚀</div>' +
+          '<div style="display:inline-block;font-size:10px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;padding:3px 10px;border-radius:999px;background:rgba(244,63,94,0.22);color:#fda4af;border:1px solid rgba(244,63,94,0.45);margin-bottom:8px;">Compulsory Update Required</div>' +
+          '<div style="font-size:19px;font-weight:800;line-height:1.2;">StudyDuo Update v' + latestBuild + '</div>' +
+          '<div style="font-size:12px;color:#cbd5e1;margin-top:8px;line-height:1.45;">Please update StudyDuo to continue. It installs right over your app and keeps all your data &amp; login safe.</div>' +
+          '<a id="sdCompulsoryUpdBtn" href="' + apkUrl + '" target="_blank" rel="noopener" style="display:block;margin-top:16px;padding:13px 16px;border-radius:16px;background:linear-gradient(180deg,#34d399,#10b981);color:#052e16;font-size:14px;font-weight:800;text-decoration:none;box-shadow:0 5px 0 #047857;">⬇️ Update StudyDuo Now</a>' +
+        '</div>';
+      document.body.appendChild(overlay);
+      document.body.style.overflow = 'hidden';
+    } catch (_) {}
+  }
+
+  window.addEventListener('DOMContentLoaded', () => setTimeout(checkAppUpdate, 2000));
+  window.addEventListener('online', () => setTimeout(checkAppUpdate, 1200));
+})();
+</script>
+
 </body>
 </html>
