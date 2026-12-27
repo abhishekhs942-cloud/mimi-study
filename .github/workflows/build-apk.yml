@@ -17,11 +17,21 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Setup Java 21
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '17'
+
+      - name: Bundle Offline Vendor Libraries into www/vendor
+        run: |
+          mkdir -p www/vendor
+          curl -fL "https://cdn.tailwindcss.com/3.4.17" -o www/vendor/tailwind.js
+          curl -fL "https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" -o www/vendor/lucide.min.js
+          curl -fL "https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js" -o www/vendor/confetti.js
+          curl -fL "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" -o www/vendor/peerjs.min.js
+          curl -fL "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" -o www/vendor/pdf.min.js
+          curl -fL "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js" -o www/vendor/pdf.worker.min.js
 
       - name: Install Capacitor & create Android project
         run: |
@@ -29,7 +39,7 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Add Voice Call Permissions & App Icon
+      - name: Add Voice Call Permissions, Zoom & App Icon
         run: |
           python3 - << 'EOF'
           import os, shutil
@@ -47,7 +57,6 @@ jobs:
                                     '<uses-permission android:name="android.permission.INTERNET" />\n    ' + p, 1)
           open(manifest, 'w', encoding='utf-8').write(txt)
 
-          # Enable WebView microphone permission grant for in-app Voice Calling
           main_act = 'android/app/src/main/java/com/abhishekriya/studyduo/MainActivity.java'
           if os.path.exists(main_act):
               java_code = """package com.abhishekriya.studyduo;
@@ -55,8 +64,6 @@ jobs:
           import android.Manifest;
           import android.content.pm.PackageManager;
           import android.os.Bundle;
-          import android.webkit.PermissionRequest;
-          import android.webkit.WebChromeClient;
           import androidx.core.app.ActivityCompat;
           import androidx.core.content.ContextCompat;
           import com.getcapacitor.BridgeActivity;
@@ -70,19 +77,12 @@ jobs:
                   }
                   if (this.bridge != null && this.bridge.getWebView() != null) {
                       this.bridge.getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
-                      this.bridge.getWebView().setWebChromeClient(new WebChromeClient() {
-                          @Override
-                          public void onPermissionRequest(final PermissionRequest request) {
-                              runOnUiThread(() -> request.grant(request.getResources()));
-                          }
-                      });
                   }
               }
           }
           """
               open(main_act, 'w', encoding='utf-8').write(java_code)
 
-          # Replace launcher icons with StudyDuo icon
           icon_src = 'www/icon-512.png'
           if os.path.exists(icon_src):
               for folder in ['mipmap-mdpi', 'mipmap-hdpi', 'mipmap-xhdpi', 'mipmap-xxhdpi', 'mipmap-xxxhdpi']:
@@ -93,6 +93,11 @@ jobs:
                           if os.path.exists(tp):
                               shutil.copy2(icon_src, tp)
           EOF
+
+      - name: Use the same signing key every build
+        run: |
+          mkdir -p ~/.android
+          cp debug.keystore ~/.android/debug.keystore
 
       - name: Build Debug APK
         working-directory: android
