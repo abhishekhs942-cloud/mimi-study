@@ -5186,7 +5186,19 @@ const tick=()=>{checkLock();if(dailyRoll())renderAll()};setInterval(tick,30000);
     }
   }
 
-  window.addEventListener('DOMContentLoaded', function () {
+  // Capture-phase interceptor so all 3 Call buttons launch native HD Voice Call BEFORE old PeerJS listeners
+  document.addEventListener('click', function (ev) {
+    const btn = ev.target && ev.target.closest
+      && ev.target.closest('#headerCallPartnerBtn, #lobbyCallPartnerBtn, #modalCallPartnerBtn');
+    if (!btn) return;
+    if (!getNativeCall()) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    ev.stopImmediatePropagation();
+    launchNativeCall();
+  }, true);
+
+  function initNativeCallBridge() {
     const nc = getNativeCall();
     if (!nc) return;
 
@@ -5215,7 +5227,13 @@ const tick=()=>{checkLock();if(dailyRoll())renderAll()};setInterval(tick,30000);
         }
       } catch (_) {}
     }, 1200);
-  });
+  }
+
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', initNativeCallBridge);
+  } else {
+    initNativeCallBridge();
+  }
 })();
 
 </script>
