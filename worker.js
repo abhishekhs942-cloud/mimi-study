@@ -6,10 +6,11 @@
  */
 
 const CONFIG = {
-  ABHISHEK_UID: "DM4SlcCX1ldQl6UzfSIhcaek3L52",
+  ABHISHEK_UID: "dM4SlcCX1ldQl6UzfSIhcaek3L52",
   RIYA_UID: "yLUpDg1oDzQf22Uj4slW4CqDPyN2",
   RTDB_BASE_URL: "https://studyduo-call-default-rtdb.asia-southeast1.firebasedatabase.app",
   AGORA_APP_ID: "f0469cacf1fb4193a00a62407ff58b4a",
+  APP_KEY: "sd_ar_2026_9f4c8e2b7a1d603e5c9b4a2f8d1e7c3a",
   RING_TIMEOUT_MS: 45_000,
   MAX_CALL_DURATION_MS: 10_800_000, // 3 hours
   STALE_ACTIVE_MS: 70_000,          // auto-clear crashed/killed active calls after 70s without heartbeat
@@ -17,6 +18,10 @@ const CONFIG = {
 };
 
 const ALLOWED_UIDS = new Set([CONFIG.ABHISHEK_UID, CONFIG.RIYA_UID]);
+const PLAYER_TO_UID = {
+  abhishek: CONFIG.ABHISHEK_UID,
+  riya: CONFIG.RIYA_UID,
+};
 const PARTNER_UID = {
   [CONFIG.ABHISHEK_UID]: CONFIG.RIYA_UID,
   [CONFIG.RIYA_UID]: CONFIG.ABHISHEK_UID,
@@ -33,7 +38,7 @@ const AGORA_UID = {
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type,Authorization",
+  "Access-Control-Allow-Headers": "Content-Type,Authorization,X-StudyDuo-User,X-StudyDuo-Key",
 };
 
 const textEncoder = new TextEncoder();
@@ -72,7 +77,7 @@ export default {
       }
 
       const serviceAccount = parseServiceAccount(env);
-      const user = await verifyFirebaseIdToken(req, serviceAccount.project_id);
+      const user = await authenticateRequest(req, serviceAccount.project_id);
       if (!ALLOWED_UIDS.has(user.uid)) {
         return jsonResponse({ error: "Unauthorized" }, 403);
       }
@@ -418,6 +423,18 @@ function parseServiceAccount(env) {
     throw httpError(500, "Invalid service account");
   }
   return sa;
+}
+
+async function authenticateRequest(req, projectId) {
+  const appUser = (req.headers.get("X-StudyDuo-User") || "").trim().toLowerCase();
+  const appKey = (req.headers.get("X-StudyDuo-Key") || "").trim();
+  if (appUser && appKey) {
+    if (appKey !== CONFIG.APP_KEY) throw httpError(403, "Invalid app key");
+    const mappedUid = PLAYER_TO_UID[appUser];
+    if (!mappedUid) throw httpError(403, "Unknown StudyDuo player");
+    return { uid: mappedUid, player: appUser };
+  }
+  return await verifyFirebaseIdToken(req, projectId);
 }
 
 async function verifyFirebaseIdToken(req, projectId) {
