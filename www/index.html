@@ -5038,11 +5038,40 @@ const tick=()=>{checkLock();if(dailyRoll())renderAll()};setInterval(tick,30000);
 </script>
 
 
+<!-- StudyDuo Native HD Voice + Auto-Updater Bridge -->
 <script>
-
 (function () {
   function getNativeCall() {
     return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.StudyDuoCall;
+  }
+
+  function detectActivePlayer() {
+    try {
+      const raw = localStorage.getItem('studyduo_couple_world_v2');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && (parsed.activePlayer === 'riya' || parsed.activePlayer === 'abhishek')) {
+          return parsed.activePlayer;
+        }
+      }
+    } catch (_) {}
+    if (document.body && document.body.classList.contains('theme-riya')) return 'riya';
+    return 'abhishek';
+  }
+
+  let lastSyncedPlayer = '';
+  async function syncActivePlayer(force) {
+    const nc = getNativeCall();
+    if (!nc || !nc.setActiveUser) return '';
+    const player = detectActivePlayer();
+    if (!force && player === lastSyncedPlayer) return player;
+    lastSyncedPlayer = player;
+    try {
+      await nc.setActiveUser({ user: player });
+    } catch (_) {
+      lastSyncedPlayer = '';
+    }
+    return player;
   }
 
   function ensureModalRoot() {
@@ -5081,43 +5110,6 @@ const tick=()=>{checkLock();if(dailyRoll())renderAll()};setInterval(tick,30000);
     const m = String(Math.floor(s / 60)).padStart(2, '0');
     const r = String(s % 60).padStart(2, '0');
     return m + ':' + r;
-  }
-
-  function openSignInModal(afterLogin) {
-    const modal = ensureModalRoot();
-    modal.innerHTML = ''
-      + '<div style="width:100%;max-width:340px;background:linear-gradient(180deg,#161B33,#0E1222);border:1px solid rgba(255,255,255,0.14);border-radius:24px;padding:22px;color:#fff;box-shadow:0 20px 50px rgba(0,0,0,0.5);">'
-      + '  <div style="font-size:18px;font-weight:800;margin-bottom:6px;">Private HD Voice Login</div>'
-      + '  <div style="font-size:12px;color:#A8B3D1;margin-bottom:16px;">Sign in once with your StudyDuo call email & password.</div>'
-      + '  <input id="sdCallEmail" type="email" placeholder="Email (e.g. abhishek@studyduo.app)" style="width:100%;box-sizing:border-box;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);color:#fff;font-size:14px;margin-bottom:10px;outline:none;">'
-      + '  <input id="sdCallPass" type="password" placeholder="Password" style="width:100%;box-sizing:border-box;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);color:#fff;font-size:14px;margin-bottom:10px;outline:none;">'
-      + '  <div id="sdCallErr" style="font-size:12px;color:#FF6B81;min-height:18px;margin-bottom:10px;"></div>'
-      + '  <div style="display:flex;gap:10px;">'
-      + '    <button id="sdCallCancelBtn" type="button" style="flex:1;padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,0.16);background:transparent;color:#CBD5E1;font-weight:700;">Cancel</button>'
-      + '    <button id="sdCallLoginBtn" type="button" style="flex:1.4;padding:12px;border-radius:14px;border:none;background:linear-gradient(135deg,#A855F7,#EC4899);color:#fff;font-weight:800;">Sign In</button>'
-      + '  </div>'
-      + '</div>';
-    modal.style.display = 'flex';
-
-    document.getElementById('sdCallCancelBtn').onclick = closeModal;
-    document.getElementById('sdCallLoginBtn').onclick = async function () {
-      const btn = this;
-      const err = document.getElementById('sdCallErr');
-      const email = document.getElementById('sdCallEmail').value.trim();
-      const password = document.getElementById('sdCallPass').value;
-      err.textContent = '';
-      btn.textContent = 'Signing in...';
-      btn.disabled = true;
-      try {
-        await getNativeCall().signIn({ email: email, password: password });
-        closeModal();
-        if (afterLogin) afterLogin();
-      } catch (e) {
-        err.textContent = (e && e.message) ? e.message : 'Login failed. Check email & password.';
-        btn.textContent = 'Sign In';
-        btn.disabled = false;
-      }
-    };
   }
 
   async function openReliabilitySetupModal(onReadyCall) {
@@ -5167,16 +5159,12 @@ const tick=()=>{checkLock();if(dailyRoll())renderAll()};setInterval(tick,30000);
     const nc = getNativeCall();
     if (!nc) return false;
     try {
-      const status = await nc.isSignedIn();
-      if (!status || !status.signedIn) {
-        openSignInModal(function () { launchNativeCall(); });
-        return true;
-      }
+      const player = await syncActivePlayer(true);
       if (localStorage.getItem('sd_call_setup_done') !== '1') {
-        openReliabilitySetupModal(function () { nc.startCall(); });
+        openReliabilitySetupModal(function () { nc.startCall({ user: player }); });
         return true;
       }
-      await nc.startCall();
+      await nc.startCall({ user: player });
       return true;
     } catch (e) {
       if (typeof showToast === 'function') {
@@ -5186,16 +5174,124 @@ const tick=()=>{checkLock();if(dailyRoll())renderAll()};setInterval(tick,30000);
     }
   }
 
-  // Capture-phase interceptor so all 3 Call buttons launch native HD Voice Call BEFORE old PeerJS listeners
+  // Native In-App APK Updater (intercepts #sdCompulsoryUpdBtn so updates download & install inside StudyDuo)
+  let updateCachedReady = false;
+  let updateInFlight = false;
+  let updateListenerAttached = false;
+
+  function ensureUpdateProgressUi(btn) {
+    let box = document.getElementById('sdNativeUpdProgBox');
+    if (box) return box;
+    box = document.createElement('div');
+    box.id = 'sdNativeUpdProgBox';
+    box.style.cssText = 'margin-top:12px;text-align:left;';
+    box.innerHTML = ''
+      + '<div style="height:8px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden;">'
+      + '  <div id="sdNativeUpdBar" style="height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#34d399,#38bdf8);transition:width 0.18s ease;"></div>'
+      + '</div>'
+      + '<div id="sdNativeUpdText" style="margin-top:6px;font-size:11px;color:#cbd5e1;text-align:center;">Preparing update...</div>';
+    if (btn && btn.parentNode) btn.parentNode.appendChild(box);
+    return box;
+  }
+
+  async function handleNativeUpdateClick(btn) {
+    const nc = getNativeCall();
+    const apkUrl = btn.getAttribute('href') || '';
+    if (!nc || !nc.downloadAndInstallUpdate || !apkUrl) return false;
+    if (updateInFlight) return true;
+
+    ensureUpdateProgressUi(btn);
+    const bar = document.getElementById('sdNativeUpdBar');
+    const txt = document.getElementById('sdNativeUpdText');
+
+    if (!updateListenerAttached && nc.addListener) {
+      updateListenerAttached = true;
+      nc.addListener('updateProgress', function (ev) {
+        if (!ev) return;
+        const b = document.getElementById('sdNativeUpdBar');
+        const t = document.getElementById('sdNativeUpdText');
+        if (ev.status === 'downloading') {
+          const pct = typeof ev.percent === 'number' && ev.percent >= 0 ? ev.percent : 0;
+          if (b) b.style.width = pct + '%';
+          if (t) {
+            const mb = ev.downloadedBytes ? (ev.downloadedBytes / 1048576).toFixed(1) : '0.0';
+            const totMb = ev.totalBytes > 0 ? ' / ' + (ev.totalBytes / 1048576).toFixed(1) + ' MB' : ' MB';
+            t.textContent = 'Downloading update... ' + pct + '% (' + mb + totMb + ')';
+          }
+        } else if (ev.status === 'installing') {
+          if (b) b.style.width = '100%';
+          if (t) t.textContent = 'Opening Android installer... Tap Update to finish.';
+        } else if (ev.status === 'need_permission') {
+          if (b) b.style.width = '100%';
+          if (t) t.textContent = 'Allow "Install unknown apps" once, then come back and tap Install.';
+        }
+      });
+    }
+
+    updateInFlight = true;
+    try {
+      if (updateCachedReady && nc.installCachedUpdate) {
+        btn.textContent = 'Opening Installer...';
+        const r = await nc.installCachedUpdate();
+        if (r && r.needsPermission) {
+          btn.textContent = 'Tap to Install Update';
+        } else {
+          btn.textContent = 'Tap to Install Again';
+        }
+        updateInFlight = false;
+        return true;
+      }
+
+      btn.textContent = 'Downloading Update...';
+      if (bar) bar.style.width = '4%';
+      if (txt) txt.textContent = 'Connecting to update server...';
+      const res = await nc.downloadAndInstallUpdate({ url: apkUrl });
+      if (res && res.needsPermission) {
+        updateCachedReady = true;
+        btn.textContent = 'Tap to Install Update';
+      } else {
+        updateCachedReady = true;
+        btn.textContent = 'Tap to Install Again';
+      }
+      updateInFlight = false;
+      return true;
+    } catch (_) {
+      updateInFlight = false;
+      if (txt) txt.textContent = 'Opening browser download instead...';
+      btn.textContent = 'Update StudyDuo Now';
+      window.open(apkUrl, '_blank', 'noopener');
+      return true;
+    }
+  }
+
+  // Capture-phase interceptor for Call buttons & Compulsory Update button
   document.addEventListener('click', function (ev) {
-    const btn = ev.target && ev.target.closest
+    const nc = getNativeCall();
+    if (!nc) return;
+
+    const updBtn = ev.target && ev.target.closest && ev.target.closest('#sdCompulsoryUpdBtn');
+    if (updBtn && nc.downloadAndInstallUpdate) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      ev.stopImmediatePropagation();
+      handleNativeUpdateClick(updBtn);
+      return;
+    }
+
+    const callBtn = ev.target && ev.target.closest
       && ev.target.closest('#headerCallPartnerBtn, #lobbyCallPartnerBtn, #modalCallPartnerBtn');
-    if (!btn) return;
-    if (!getNativeCall()) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    ev.stopImmediatePropagation();
-    launchNativeCall();
+    if (callBtn) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      ev.stopImmediatePropagation();
+      launchNativeCall();
+      return;
+    }
+
+    // If user switches StudyDuo profile, re-sync active player shortly after
+    if (ev.target && ev.target.closest && ev.target.closest('#switchPlayerTopBtn, [data-player]')) {
+      setTimeout(function () { syncActivePlayer(true); }, 350);
+    }
   }, true);
 
   function initNativeCallBridge() {
@@ -5210,12 +5306,13 @@ const tick=()=>{checkLock();if(dailyRoll())renderAll()};setInterval(tick,30000);
       }
     };
 
-    // Keep FCM token synced silently on launch
-    nc.isSignedIn().catch(function () {});
+    // Sync active StudyDuo profile + FCM token automatically on launch
+    syncActivePlayer(true);
 
-    // Floating Snapchat-style call pill when call is minimized
+    // Floating Snapchat-style call pill when call is minimized + keep active player synced
     const pill = ensureFloatingPill();
     setInterval(async function () {
+      syncActivePlayer(false);
       try {
         const s = await nc.getCallStatus();
         if (s && s.state && s.state !== 'idle') {
@@ -5235,7 +5332,6 @@ const tick=()=>{checkLock();if(dailyRoll())renderAll()};setInterval(tick,30000);
     initNativeCallBridge();
   }
 })();
-
 </script>
 </body>
 </html>
