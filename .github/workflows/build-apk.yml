@@ -45,10 +45,10 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Inject Native Calling Suite (Agora HD Voice + FCM + Snapchat Call UI)
+      - name: Inject Native Calling Suite (Agora HD Voice + FCM + In-App Updater + arm64-v8a Shrink)
         run: |
           python3 - << 'EOF'
-          import os, re, shutil
+          import os, re, shutil, zipfile
 
           # 1. Copy google-services.json into android/app/
           if os.path.exists('google-services.json'):
@@ -56,8 +56,7 @@ jobs:
           else:
               raise SystemExit("ERROR: google-services.json missing at repo root!")
 
-          # 2. Extract native-call-bundle.zip (Java sources & soothing ringtones) into android/app/src/main/
-          import zipfile
+          # 2. Extract native-call-bundle.zip (Java sources, avatars & compact OGG chimes) into android/app/src/main/
           if os.path.exists('native-call-bundle.zip'):
               with zipfile.ZipFile('native-call-bundle.zip', 'r') as zf:
                   zf.extractall('android/app/src/main')
@@ -76,14 +75,14 @@ jobs:
               )
           open(root_gradle, 'w', encoding='utf-8').write(rg)
 
-          # 3b. Bump minSdkVersion from 22 -> 23 (required by firebase-auth:23.1.0)
+          # 3b. Keep minSdkVersion = 23
           vars_gradle = 'android/variables.gradle'
           if os.path.exists(vars_gradle):
               vg = open(vars_gradle, 'r', encoding='utf-8').read()
               vg = re.sub(r'minSdkVersion\s*=\s*\d+', 'minSdkVersion = 23', vg)
               open(vars_gradle, 'w', encoding='utf-8').write(vg)
 
-          # 4. Update android/app/build.gradle (versionCode, versionName, Agora Voice SDK, Firebase Auth + FCM)
+          # 4. Update android/app/build.gradle (versionCode, versionName, arm64-v8a shrink, Agora Voice SDK + FCM only)
           app_gradle = 'android/app/build.gradle'
           ag = open(app_gradle, 'r', encoding='utf-8').read()
           b = '${{ github.run_number }}'
@@ -91,15 +90,38 @@ jobs:
           ag = re.sub(r'versionName\s+"[^"]*"', f'versionName "1.0.{b}"', ag, count=1)
           ag = re.sub(r'minSdkVersion\s+[^\n]+', 'minSdkVersion 23', ag)
 
+          if "abiFilters" not in ag:
+              ag = ag.replace(
+                  'defaultConfig {',
+                  "defaultConfig {\n        ndk {\n            abiFilters 'arm64-v8a'\n        }",
+                  1
+              )
+
           deps_snippet = """
               implementation 'io.agora.rtc:voice-sdk:4.7.1'
               implementation platform('com.google.firebase:firebase-bom:33.7.0')
-              implementation 'com.google.firebase:firebase-auth'
               implementation 'com.google.firebase:firebase-messaging'
           """
           if 'io.agora.rtc:voice-sdk' not in ag:
               ag = ag.replace('dependencies {', 'dependencies {\n' + deps_snippet, 1)
           open(app_gradle, 'w', encoding='utf-8').write(ag)
+
+          # 4b. Ensure Capacitor's file_paths.xml allows cache-path for native in-app APK installer
+          fp_path = 'android/app/src/main/res/xml/file_paths.xml'
+          if os.path.exists(fp_path):
+              fp_txt = open(fp_path, 'r', encoding='utf-8').read()
+              if '<cache-path' not in fp_txt:
+                  fp_txt = fp_txt.replace('</paths>', '    <cache-path name="updates" path="." />\n</paths>', 1)
+                  open(fp_path, 'w', encoding='utf-8').write(fp_txt)
+          else:
+              os.makedirs(os.path.dirname(fp_path), exist_ok=True)
+              open(fp_path, 'w', encoding='utf-8').write(
+                  '<?xml version="1.0" encoding="utf-8"?>\n'
+                  '<paths xmlns:android="http://schemas.android.com/apk/res/android">\n'
+                  '    <external-path name="my_images" path="." />\n'
+                  '    <cache-path name="updates" path="." />\n'
+                  '</paths>\n'
+              )
 
           # 5. Update AndroidManifest.xml with permissions, CallActivity, CallForegroundService, Receiver & FCM Service
           manifest = 'android/app/src/main/AndroidManifest.xml'
@@ -120,6 +142,7 @@ jobs:
               '<uses-permission android:name="android.permission.WAKE_LOCK" />',
               '<uses-permission android:name="android.permission.VIBRATE" />',
               '<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />',
+              '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />',
           ]
           for p in perms:
               if p not in txt:
@@ -251,4 +274,4 @@ jobs:
         run: |
           gh release create "v${{ github.run_number }}" StudyDuo.apk \
             --title "StudyDuo v${{ github.run_number }}" \
-            --notes "Compulsory update — Native HD Voice Calling (Bluetooth, Lock-Screen Ring, Soothing Chime). Installs over existing app, keeps all data."
+            --notes "Compulsory update — Zero-Login Native HD Voice Calling, Smaller APK, and In-App Auto-Updater. Installs over existing app, keeps all data."
