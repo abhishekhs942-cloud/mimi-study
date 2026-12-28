@@ -1,0 +1,253 @@
+name: Build StudyDuo Standalone APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Bundle Offline Vendor Libraries into www/vendor
+        run: |
+          mkdir -p www/vendor
+          curl -fL "https://cdn.tailwindcss.com/3.4.17" -o www/vendor/tailwind.js
+          curl -fL "https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" -o www/vendor/lucide.min.js
+          curl -fL "https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js" -o www/vendor/confetti.js
+          curl -fL "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" -o www/vendor/peerjs.min.js
+          curl -fL "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" -o www/vendor/pdf.min.js
+          curl -fL "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js" -o www/vendor/pdf.worker.min.js
+
+      - name: Inject StudyDuo build number
+        run: sed -i "s/__STUDYDUO_BUILD__/${{ github.run_number }}/g" www/index.html
+
+      - name: Install Capacitor & create Android project
+        run: |
+          npm install
+          npx cap add android
+          npx cap sync android
+
+      - name: Inject Native Calling Suite (Agora HD Voice + FCM + Snapchat Call UI)
+        run: |
+          python3 - << 'EOF'
+          import os, re, shutil
+
+          # 1. Copy google-services.json into android/app/
+          if os.path.exists('google-services.json'):
+              shutil.copy2('google-services.json', 'android/app/google-services.json')
+          else:
+              raise SystemExit("ERROR: google-services.json missing at repo root!")
+
+          # 2. Extract native-call-bundle.zip (Java sources & soothing ringtones) into android/app/src/main/
+          import zipfile
+          if os.path.exists('native-call-bundle.zip'):
+              with zipfile.ZipFile('native-call-bundle.zip', 'r') as zf:
+                  zf.extractall('android/app/src/main')
+          else:
+              raise SystemExit("ERROR: native-call-bundle.zip missing at repo root!")
+          if os.path.isdir('native-call/java'):
+              shutil.copytree('native-call/java', 'android/app/src/main/java', dirs_exist_ok=True)
+
+          # 3. Add Agora Maven repo to android/build.gradle
+          root_gradle = 'android/build.gradle'
+          rg = open(root_gradle, 'r', encoding='utf-8').read()
+          if 'download.agora.io/maven' not in rg:
+              rg = rg.replace(
+                  'mavenCentral()',
+                  "mavenCentral()\n        maven { url 'https://download.agora.io/maven/' }"
+              )
+          open(root_gradle, 'w', encoding='utf-8').write(rg)
+
+          # 3b. Bump minSdkVersion from 22 -> 23 (required by firebase-auth:23.1.0)
+          vars_gradle = 'android/variables.gradle'
+          if os.path.exists(vars_gradle):
+              vg = open(vars_gradle, 'r', encoding='utf-8').read()
+              vg = re.sub(r'minSdkVersion\s*=\s*\d+', 'minSdkVersion = 23', vg)
+              open(vars_gradle, 'w', encoding='utf-8').write(vg)
+
+          # 4. Update android/app/build.gradle (versionCode, versionName, Agora Voice SDK, Firebase Auth + FCM)
+          app_gradle = 'android/app/build.gradle'
+          ag = open(app_gradle, 'r', encoding='utf-8').read()
+          b = '${{ github.run_number }}'
+          ag = re.sub(r'versionCode\s+\d+', f'versionCode {b}', ag, count=1)
+          ag = re.sub(r'versionName\s+"[^"]*"', f'versionName "1.0.{b}"', ag, count=1)
+
+          deps_snippet = """
+              implementation 'io.agora.rtc:voice-sdk:4.7.1'
+              implementation platform('com.google.firebase:firebase-bom:33.7.0')
+              implementation 'com.google.firebase:firebase-auth'
+              implementation 'com.google.firebase:firebase-messaging'
+          """
+          if 'io.agora.rtc:voice-sdk' not in ag:
+              ag = ag.replace('dependencies {', 'dependencies {\n' + deps_snippet, 1)
+          open(app_gradle, 'w', encoding='utf-8').write(ag)
+
+          # 5. Update AndroidManifest.xml with permissions, CallActivity, CallForegroundService, Receiver & FCM Service
+          manifest = 'android/app/src/main/AndroidManifest.xml'
+          txt = open(manifest, 'r', encoding='utf-8').read()
+          perms = [
+              '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
+              '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
+              '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
+              '<uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />',
+              '<uses-permission android:name="android.permission.BLUETOOTH" />',
+              '<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />',
+              '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+              '<uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />',
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />',
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />',
+              '<uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />',
+              '<uses-permission android:name="android.permission.WAKE_LOCK" />',
+              '<uses-permission android:name="android.permission.VIBRATE" />',
+              '<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />',
+          ]
+          for p in perms:
+              if p not in txt:
+                  txt = txt.replace(
+                      '<uses-permission android:name="android.permission.INTERNET" />',
+                      '<uses-permission android:name="android.permission.INTERNET" />\n    ' + p,
+                      1
+                  )
+
+          components = """
+                  <activity
+                      android:name="com.abhishekriya.studyduo.call.CallActivity"
+                      android:exported="false"
+                      android:launchMode="singleTop"
+                      android:showWhenLocked="true"
+                      android:turnScreenOn="true"
+                      android:excludeFromRecents="true"
+                      android:taskAffinity="com.abhishekriya.studyduo.call"
+                      android:screenOrientation="portrait"
+                      android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
+                  <service
+                      android:name="com.abhishekriya.studyduo.call.CallForegroundService"
+                      android:exported="false"
+                      android:foregroundServiceType="phoneCall|microphone"
+                      android:stopWithTask="false" />
+
+                  <receiver
+                      android:name="com.abhishekriya.studyduo.call.CallActionReceiver"
+                      android:exported="false" />
+
+                  <service
+                      android:name="com.abhishekriya.studyduo.call.StudyDuoFcmService"
+                      android:exported="false">
+                      <intent-filter>
+                          <action android:name="com.google.firebase.MESSAGING_EVENT" />
+                      </intent-filter>
+                  </service>
+          """
+          if 'StudyDuoFcmService' not in txt:
+              txt = txt.replace('</application>', components + '\n    </application>', 1)
+          open(manifest, 'w', encoding='utf-8').write(txt)
+
+          # 6. Register StudyDuoCallPlugin in MainActivity.java
+          main_act = 'android/app/src/main/java/com/abhishekriya/studyduo/MainActivity.java'
+          if os.path.exists(main_act):
+              java_code = """package com.abhishekriya.studyduo;
+
+          import android.Manifest;
+          import android.content.pm.PackageManager;
+          import android.os.Build;
+          import android.os.Bundle;
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
+          import com.abhishekriya.studyduo.call.StudyDuoCallPlugin;
+          import com.getcapacitor.BridgeActivity;
+          import java.util.ArrayList;
+          import java.util.List;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(StudyDuoCallPlugin.class);
+                  super.onCreate(savedInstanceState);
+                  List<String> req = new ArrayList<>();
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                      req.add(Manifest.permission.RECORD_AUDIO);
+                  }
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                      ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                      req.add(Manifest.permission.BLUETOOTH_CONNECT);
+                  }
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                      ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                      req.add(Manifest.permission.POST_NOTIFICATIONS);
+                  }
+                  if (!req.isEmpty()) {
+                      ActivityCompat.requestPermissions(this, req.toArray(new String[0]), 101);
+                  }
+                  if (this.bridge != null && this.bridge.getWebView() != null) {
+                      this.bridge.getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
+                  }
+              }
+          }
+          """
+              open(main_act, 'w', encoding='utf-8').write(java_code)
+
+          # 7. Apply StudyDuo app icon
+          icon_src = 'www/icon-512.png'
+          if os.path.exists(icon_src):
+              for folder in ['mipmap-mdpi', 'mipmap-hdpi', 'mipmap-xhdpi', 'mipmap-xxhdpi', 'mipmap-xxxhdpi']:
+                  d = os.path.join('android/app/src/main/res', folder)
+                  if os.path.isdir(d):
+                      for target in ['ic_launcher.png', 'ic_launcher_round.png', 'ic_launcher_foreground.png']:
+                          tp = os.path.join(d, target)
+                          if os.path.exists(tp):
+                              shutil.copy2(icon_src, tp)
+          EOF
+
+      - name: Use the same signing key every build
+        env:
+          KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          mkdir -p ~/.android
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > ~/.android/debug.keystore
+          elif [ -f debug.keystore ]; then
+            cp debug.keystore ~/.android/debug.keystore
+          else
+            echo "Signing secret DEBUG_KEYSTORE_B64 missing and debug.keystore not found"; exit 1
+          fi
+
+      - name: Build Debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../StudyDuo.apk
+
+      - name: Upload StudyDuo.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: StudyDuo-Android-APK
+          path: StudyDuo.apk
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "v${{ github.run_number }}" StudyDuo.apk \
+            --title "StudyDuo v${{ github.run_number }}" \
+            --notes "Compulsory update — Native HD Voice Calling (Bluetooth, Lock-Screen Ring, Soothing Chime). Installs over existing app, keeps all data."
