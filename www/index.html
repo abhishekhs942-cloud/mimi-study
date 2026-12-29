@@ -302,6 +302,16 @@
         linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
       background-size: 28px 28px;
     }
+  
+    @keyframes mimiBreathe { 0%,100% { transform: scaleY(1) scaleX(1); } 50% { transform: scaleY(1.035) scaleX(0.985) translateY(-1px); } }
+    @keyframes mimiStretch { 0%,100% { transform: scaleX(1) scaleY(1) rotate(0deg); } 45% { transform: scaleX(1.13) scaleY(0.88) rotate(-4deg) translateY(2px); } 75% { transform: scaleX(0.95) scaleY(1.06) rotate(3deg); } }
+    @keyframes mimiPounce { 0%,100% { transform: translateY(0) scale(1); } 30% { transform: translateY(3px) scale(1.06,0.92); } 60% { transform: translateY(-14px) scale(0.96,1.08) rotate(-5deg); } 85% { transform: translateY(0) scale(1.04,0.95); } }
+    @keyframes mimiPurr { 0%,100% { transform: translateX(0) scaleY(1); } 25% { transform: translateX(-1px) scaleY(1.02); } 75% { transform: translateX(1px) scaleY(0.99); } }
+    .mimi-breathe { animation: mimiBreathe 2.6s ease-in-out infinite; }
+    .mimi-stretch { animation: mimiStretch 1.9s ease-in-out infinite; }
+    .mimi-pounce { animation: mimiPounce 0.85s ease-in-out 2; }
+    .mimi-purr { animation: mimiPurr 0.16s linear infinite; }
+
   </style>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#0f1422" />
@@ -572,7 +582,7 @@
             </div>
             <div>
               <div class="font-game text-sm font-bold text-white">B.Com 4th</div>
-              <div id="cntBcom" class="text-xs font-bold text-purple-300">0 / 26</div>
+              <div id="cntBcom" class="text-xs font-bold text-purple-300">0 / 32</div>
             </div>
           </button>
 
@@ -854,7 +864,7 @@
       <section id="view-bcom" class="hidden space-y-3">
         <!-- Sub-mode pills -->
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          <button type="button" data-bmode="videos" class="bcom-mode-btn rbx-btn rbx-btn-blue px-3.5 py-2 text-xs shrink-0">🎬 Lectures (26)</button>
+          <button type="button" data-bmode="videos" class="bcom-mode-btn rbx-btn rbx-btn-blue px-3.5 py-2 text-xs shrink-0">🎬 Lectures (32)</button>
           <button type="button" data-bmode="syllabus" class="bcom-mode-btn rbx-btn rbx-btn-slate px-3.5 py-2 text-xs shrink-0">📚 Syllabus</button>
           <button type="button" data-bmode="routine" class="bcom-mode-btn rbx-btn rbx-btn-slate px-3.5 py-2 text-xs shrink-0">🗓️ Routine</button>
           <button type="button" data-bmode="radar" class="bcom-mode-btn rbx-btn rbx-btn-slate px-3.5 py-2 text-xs shrink-0">🎯 PYQ Radar</button>
@@ -866,6 +876,7 @@
           <div class="rbx-card p-3 flex flex-wrap items-center gap-2">
             <div id="bcomUnitPills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
               <button type="button" data-unit="All" class="bcom-unit-pill px-3 py-1 rounded-xl text-xs font-bold bg-purple-500/35 text-purple-100 border border-purple-400/40">All</button>
+              <button type="button" data-unit="Income Tax" class="bcom-unit-pill px-3 py-1 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/35 shrink-0">🧾 Income Tax (6)</button>
               <button type="button" data-unit="Unit I" class="bcom-unit-pill px-3 py-1 rounded-xl text-xs font-bold bg-white/5 text-slate-300 border border-white/10">Unit I</button>
               <button type="button" data-unit="Unit II" class="bcom-unit-pill px-3 py-1 rounded-xl text-xs font-bold bg-white/5 text-slate-300 border border-white/10">Unit II</button>
               <button type="button" data-unit="Unit III" class="bcom-unit-pill px-3 py-1 rounded-xl text-xs font-bold bg-white/5 text-slate-300 border border-white/10">Unit III</button>
@@ -1197,10 +1208,10 @@
           <span class="font-game text-xs font-bold text-pink-200">📡 Live Status &amp; Partner Call</span>
           <span id="modalLiveBadge" class="px-2 py-0.5 rounded-lg bg-slate-700/70 text-[10px] font-extrabold text-slate-300">⚪ Offline</span>
         </div>
-        <p class="text-[11px] text-slate-300 leading-snug">Both phones enter your secret couple code to link live Online status, study activity, love notes &amp; partner-only voice calls.</p>
+        <p class="text-[11px] text-slate-300 leading-snug">Just enter <strong class="text-pink-300">Iloveyou</strong> once to link both phones — see what your partner studied today, live status &amp; activity anytime.</p>
         <div class="flex gap-2">
-          <input id="coupleSecretInput" type="password" autocomplete="off" placeholder="Enter secret couple code..." class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-xs font-bold text-white placeholder-slate-400 focus:outline-none focus:border-pink-400" />
-          <button id="connectLiveBtn" type="button" class="rbx-btn rbx-btn-pink px-3.5 py-2 text-xs shrink-0">💖 Connect</button>
+          <input id="coupleSecretInput" type="password" autocomplete="off" placeholder="Enter partner code: Iloveyou" class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-xs font-bold text-white placeholder-slate-400 focus:outline-none focus:border-pink-400" />
+          <button id="connectLiveBtn" type="button" class="rbx-btn rbx-btn-pink px-3.5 py-2 text-xs shrink-0">💞 Link</button>
         </div>
         <div class="flex gap-2">
           <button id="modalCallPartnerBtn" type="button" class="rbx-btn rbx-btn-green flex-1 py-1.5 text-[11px]">📞 Voice Call Partner</button>
@@ -1443,7 +1454,13 @@
       { id: 'b14', unit: 'Unit IV-A', priority: '75% HIGH', probNum: 75, title: 'Internal Reconstruction (Part 1) — Introduction & Journal Entries', channel: 'Chapter Commerce', note: 'Core Capital Reduction Account entries — matches 2026 Major Q2d, 2024 Prog Q4 & 2021 Hons Q2.', url: 'https://youtu.be/S1lcajBsDTA?si=WqO5HJ1f3nx__uA-' },
       { id: 'b15', unit: 'Unit IV-A', priority: '75% HIGH', probNum: 75, title: 'Internal Reconstruction (Part 2) — Numericals & Journal Entries', channel: 'Chapter Commerce', note: 'Step-by-step numericals for writing off accumulated losses & fictitious assets.', url: 'https://youtu.be/Y63Qlga5DoU?si=U-z0hopqc5vs0lOa' },
       { id: 'b16', unit: 'Unit IV-A', priority: '75% HIGH', probNum: 75, title: 'Internal Reconstruction (Part 3) — Practice Questions', channel: 'Chapter Commerce', note: 'Exam-style practice problems with share capital alteration & creditors sacrifice.', url: 'https://youtu.be/1wR15B5BS3c?si=7RxqSS2kFNIptXK1' },
-      { id: 'b17', unit: 'Unit IV-A', priority: '75% HIGH', probNum: 75, title: 'Internal Reconstruction (Part 4) — Most Important Numericals', channel: 'Chapter Commerce', note: 'High-yield exam revision sums (drafting a scheme is excluded in NBU syllabus).', url: 'https://youtu.be/AhTbPF3saz4?si=n0BIg9BQQfNmyovq' }
+      { id: 'b17', unit: 'Unit IV-A', priority: '75% HIGH', probNum: 75, title: 'Internal Reconstruction (Part 4) — Most Important Numericals', channel: 'Chapter Commerce', note: 'High-yield exam revision sums (drafting a scheme is excluded in NBU syllabus).', url: 'https://youtu.be/AhTbPF3saz4?si=n0BIg9BQQfNmyovq' },
+      { id: 'it1', unit: 'Income Tax', priority: '99% MUST DO', probNum: 99, title: 'Income from Salary — One Shot Revision', channel: 'CA Wallah by PW', note: 'Complete Salary head provisions, allowances, perquisites & retirement benefits.', url: 'https://youtu.be/eiB-pzdFwck?si=IoEhG4oeG0EFpK58' },
+      { id: 'it2', unit: 'Income Tax', priority: '95% MUST DO', probNum: 95, title: 'Income from House Property — One Shot (Ch 5)', channel: 'CWG for BCom', note: 'GAV, NAV, Section 24 deductions, LOP & SOP numericals for B.Com.', url: 'https://youtu.be/dmN1aa_ZtO8?si=Slajyb5bkJJDnUSE' },
+      { id: 'it3', unit: 'Income Tax', priority: '90% HIGH', probNum: 90, title: 'Income from House Property (Part 1, Bengali — Basu Nayak)', channel: 'Commerce Sky', note: 'Step-by-step Bengali explanation of House Property numericals.', url: 'https://youtu.be/XB4csqdEkL0?si=PmTVvFIf2w2kznl_' },
+      { id: 'it4', unit: 'Income Tax', priority: '92% MUST DO', probNum: 92, title: 'Profits & Gains of Business or Profession (PGBP) — One Shot', channel: 'CS Wallah by PW', note: 'Complete PGBP allowable/disallowable expenses, depreciation & adjustments.', url: 'https://youtu.be/nMaknLlCpNc?si=NZqGcNdX7W5jjfaV' },
+      { id: 'it5', unit: 'Income Tax', priority: '90% HIGH', probNum: 90, title: 'Capital Gains — One Shot', channel: 'CS Wallah by PW', note: 'STCG, LTCG, indexed cost, exemptions (Sec 54 series) & numericals.', url: 'https://youtu.be/e967ypQcDUU?si=0oqfT95dk3aRsdtt' },
+      { id: 'it6', unit: 'Income Tax', priority: '88% HIGH', probNum: 88, title: 'Income from Other Sources — One Shot', channel: 'CS Wallah by PW', note: 'Dividends, casual income, gifts (Sec 56(2)(x)) & family pension.', url: 'https://youtu.be/hka9k1iM8bU?si=vZEqzfTiDFG-0god' }
     ];
 
     const PYQ_PATTERNS = [
@@ -1829,53 +1846,114 @@
       } catch (_) {}
     }
 
-    function sfxMeow() {
+    let mimiVoiceIdx = 0;
+    function sfxPurr(durSec = 1.1) {
       if (sfxMuted) return;
       try {
         const ctx = getAudio();
         if (!ctx) return;
         if (ctx.state === 'suspended') ctx.resume();
         const now = ctx.currentTime;
-        // Cute multi-formant kitten "Mee-ow~!"
-        const osc1 = ctx.createOscillator();
-        const osc2 = ctx.createOscillator();
-        const filter = ctx.createBiquadFilter();
+        const osc = ctx.createOscillator();
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        const lp = ctx.createBiquadFilter();
         const gain = ctx.createGain();
-
-        osc1.type = 'sawtooth';
-        osc2.type = 'triangle';
-        // Pitch contour: gentle rise "Mee-" then sweet fall "-ow~"
-        osc1.frequency.setValueAtTime(510, now);
-        osc1.frequency.exponentialRampToValueAtTime(880, now + 0.13);
-        osc1.frequency.exponentialRampToValueAtTime(760, now + 0.25);
-        osc1.frequency.exponentialRampToValueAtTime(460, now + 0.44);
-
-        osc2.frequency.setValueAtTime(1020, now);
-        osc2.frequency.exponentialRampToValueAtTime(1760, now + 0.13);
-        osc2.frequency.exponentialRampToValueAtTime(920, now + 0.44);
-
-        filter.type = 'bandpass';
-        filter.Q.value = 3.8;
-        filter.frequency.setValueAtTime(1150, now);
-        filter.frequency.exponentialRampToValueAtTime(1950, now + 0.14);
-        filter.frequency.exponentialRampToValueAtTime(1100, now + 0.44);
-
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(52, now);
+        lfo.type = 'sine';
+        lfo.frequency.setValueAtTime(26, now);
+        lfoGain.gain.setValueAtTime(0.055, now);
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(190, now);
         gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(0.26, now + 0.06);
-        gain.gain.setValueAtTime(0.24, now + 0.22);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
-
-        osc1.connect(filter);
-        osc2.connect(filter);
-        filter.connect(gain);
+        gain.gain.linearRampToValueAtTime(0.08, now + 0.18);
+        gain.gain.linearRampToValueAtTime(0.06, now + durSec - 0.2);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + durSec);
+        lfo.connect(lfoGain);
+        lfoGain.connect(gain.gain);
+        osc.connect(lp);
+        lp.connect(gain);
         gain.connect(ctx.destination);
-
-        osc1.start(now);
-        osc2.start(now);
-        osc1.stop(now + 0.48);
-        osc2.stop(now + 0.48);
+        osc.start(now); lfo.start(now);
+        osc.stop(now + durSec + 0.05); lfo.stop(now + durSec + 0.05);
       } catch (_) {}
     }
+
+    function sfxMeow(mode) {
+      if (sfxMuted) return;
+      try {
+        const ctx = getAudio();
+        if (!ctx) return;
+        if (ctx.state === 'suspended') ctx.resume();
+        const now = ctx.currentTime;
+        const pick = mode || ['meow', 'chirp', 'sweet'][mimiVoiceIdx++ % 3];
+
+        if (pick === 'purr') { sfxPurr(1.2); return; }
+
+        const src = ctx.createOscillator();
+        const vib = ctx.createOscillator();
+        const vibGain = ctx.createGain();
+        src.type = 'sawtooth';
+        vib.type = 'sine';
+        vib.frequency.setValueAtTime(6.5, now);
+        vibGain.gain.setValueAtTime(14, now);
+        vib.connect(vibGain);
+        vibGain.connect(src.frequency);
+
+        const f1 = ctx.createBiquadFilter(); f1.type = 'bandpass'; f1.Q.value = 5.5;
+        const f2 = ctx.createBiquadFilter(); f2.type = 'bandpass'; f2.Q.value = 7.0;
+        const f3 = ctx.createBiquadFilter(); f3.type = 'bandpass'; f3.Q.value = 6.0;
+        const master = ctx.createGain();
+
+        let dur = 0.52;
+        if (pick === 'chirp') {
+          dur = 0.28;
+          src.frequency.setValueAtTime(420, now);
+          src.frequency.exponentialRampToValueAtTime(860, now + 0.16);
+          src.frequency.exponentialRampToValueAtTime(740, now + dur);
+          f1.frequency.setValueAtTime(650, now); f1.frequency.exponentialRampToValueAtTime(1050, now + 0.18);
+          f2.frequency.setValueAtTime(1500, now); f2.frequency.exponentialRampToValueAtTime(2400, now + 0.18);
+          f3.frequency.setValueAtTime(2800, now);
+        } else if (pick === 'sweet') {
+          dur = 0.62;
+          src.frequency.setValueAtTime(520, now);
+          src.frequency.exponentialRampToValueAtTime(790, now + 0.16);
+          src.frequency.exponentialRampToValueAtTime(690, now + 0.36);
+          src.frequency.exponentialRampToValueAtTime(430, now + dur);
+          f1.frequency.setValueAtTime(620, now); f1.frequency.exponentialRampToValueAtTime(980, now + 0.18); f1.frequency.exponentialRampToValueAtTime(540, now + dur);
+          f2.frequency.setValueAtTime(1950, now); f2.frequency.exponentialRampToValueAtTime(2300, now + 0.18); f2.frequency.exponentialRampToValueAtTime(1120, now + dur);
+          f3.frequency.setValueAtTime(2950, now);
+        } else {
+          dur = 0.54;
+          src.frequency.setValueAtTime(460, now);
+          src.frequency.exponentialRampToValueAtTime(720, now + 0.14);
+          src.frequency.exponentialRampToValueAtTime(610, now + 0.32);
+          src.frequency.exponentialRampToValueAtTime(380, now + dur);
+          f1.frequency.setValueAtTime(580, now); f1.frequency.exponentialRampToValueAtTime(920, now + 0.15); f1.frequency.exponentialRampToValueAtTime(510, now + dur);
+          f2.frequency.setValueAtTime(1800, now); f2.frequency.exponentialRampToValueAtTime(2200, now + 0.16); f2.frequency.exponentialRampToValueAtTime(1020, now + dur);
+          f3.frequency.setValueAtTime(2800, now);
+        }
+
+        const g1 = ctx.createGain(); g1.gain.value = 0.65;
+        const g2 = ctx.createGain(); g2.gain.value = 0.45;
+        const g3 = ctx.createGain(); g3.gain.value = 0.18;
+
+        master.gain.setValueAtTime(0.001, now);
+        master.gain.linearRampToValueAtTime(0.28, now + 0.06);
+        master.gain.setValueAtTime(0.25, now + dur * 0.58);
+        master.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+        src.connect(f1); f1.connect(g1); g1.connect(master);
+        src.connect(f2); f2.connect(g2); g2.connect(master);
+        src.connect(f3); f3.connect(g3); g3.connect(master);
+        master.connect(ctx.destination);
+
+        src.start(now); vib.start(now);
+        src.stop(now + dur + 0.04); vib.stop(now + dur + 0.04);
+      } catch (_) {}
+    }
+
     function sfxWin() {
       [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 0.14, 'triangle', 0.09), i * 80));
     }
@@ -2819,12 +2897,23 @@
     function updateMimiVisibility() {
       const el = document.getElementById('mimiFloatingPet');
       const shell = document.getElementById('appShell');
+      const pdfModal = document.getElementById('pdfViewerModal');
       if (!el || !shell) return;
-      const show = !shell.classList.contains('hidden') && currentView === 'lobby';
+      const pdfOpen = pdfModal && !pdfModal.classList.contains('hidden');
+      const show = !shell.classList.contains('hidden') && !pdfOpen;
       el.classList.toggle('hidden', !show);
-      if (show && !mimiTimer) scheduleNextMimiAction(700);
+      if (show && !mimiTimer) scheduleNextMimiAction(450);
       if (!show && mimiTimer) { clearTimeout(mimiTimer); mimiTimer = null; }
     }
+    (function watchMimiShell() {
+      const shell = document.getElementById('appShell');
+      const pdfModal = document.getElementById('pdfViewerModal');
+      const obs = new MutationObserver(() => updateMimiVisibility());
+      if (shell) obs.observe(shell, { attributes: true, attributeFilter: ['class'] });
+      if (pdfModal) obs.observe(pdfModal, { attributes: true, attributeFilter: ['class'] });
+      setTimeout(updateMimiVisibility, 500);
+      setTimeout(updateMimiVisibility, 1600);
+    })();
 
     function scheduleNextMimiAction(delayMs) {
       clearTimeout(mimiTimer);
@@ -2836,16 +2925,18 @@
       const img = document.getElementById('mimiFigurineImg');
       const flip = document.getElementById('mimiFlipWrap');
       const shell = document.getElementById('appShell');
-      if (!el || !img || !shell || shell.classList.contains('hidden') || currentView !== 'lobby') {
+      const pdfModal = document.getElementById('pdfViewerModal');
+      const pdfOpen = pdfModal && !pdfModal.classList.contains('hidden');
+      if (!el || !img || !shell || shell.classList.contains('hidden') || pdfOpen) {
         mimiTimer = null;
         return;
       }
 
       mimiStepCount++;
-      // Cycle naturally: Walk -> Groom (rub face with paws) -> Walk -> Rest (zzz)
-      const mode = (mimiStepCount % 4 === 2) ? 'groom' : (mimiStepCount % 4 === 0) ? 'rest' : 'walk';
+      const cycle = ['walk', 'stretch', 'groom', 'pounce', 'walk', 'rest'];
+      const mode = cycle[mimiStepCount % cycle.length];
 
-      img.classList.remove('mimi-walk', 'mimi-rest', 'mimi-groom', 'mimi-bounce');
+      img.classList.remove('mimi-walk', 'mimi-rest', 'mimi-groom', 'mimi-bounce', 'mimi-breathe', 'mimi-stretch', 'mimi-pounce', 'mimi-purr');
 
       if (mode === 'walk') {
         img.src = MIMI_IMG_NORMAL;
@@ -2875,12 +2966,23 @@
         img.classList.add('mimi-groom');
         setMimiBubble('🐾 *rubs face*', 3200);
         scheduleNextMimiAction(3800);
-      } else {
-        // Cozy resting nap
+      } else if (mode === 'stretch') {
         el.style.transition = 'none';
         img.src = MIMI_IMG_NORMAL;
-        img.classList.add('mimi-rest');
-        setMimiBubble('💤 resting...', 3600);
+        img.classList.add('mimi-stretch');
+        setMimiBubble('🐾 *big stretch!*', 2800);
+        scheduleNextMimiAction(3200);
+      } else if (mode === 'pounce') {
+        el.style.transition = 'none';
+        img.src = MIMI_IMG_NORMAL;
+        img.classList.add('mimi-pounce');
+        setMimiBubble('✨ Mrrp! Keep studying!', 2400);
+        scheduleNextMimiAction(2600);
+      } else {
+        el.style.transition = 'none';
+        img.src = MIMI_IMG_NORMAL;
+        img.classList.add('mimi-breathe');
+        setMimiBubble('💤 purring...', 3600);
         scheduleNextMimiAction(4200);
       }
     }
@@ -5018,15 +5120,27 @@ const tick=()=>{checkLock();if(dailyRoll())renderAll()};setInterval(tick,30000);
 
       const overlay = document.createElement('div');
       overlay.id = 'sdCompulsoryUpdateModal';
-      overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(7,10,20,0.94);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:18px;font-family:system-ui,-apple-system,sans-serif;';
-      overlay.innerHTML =
-        '<div style="width:100%;max-width:360px;background:linear-gradient(180deg,#222d49,#192238);border:2px solid #f472b6;border-radius:24px;padding:22px 18px;text-align:center;color:#fff;box-shadow:0 24px 60px rgba(0,0,0,0.7);">' +
-          '<div style="width:56px;height:56px;margin:0 auto 12px;border-radius:16px;background:linear-gradient(135deg,#ec4899,#3b82f6);display:flex;align-items:center;justify-content:center;font-size:26px;border:2px solid rgba(255,255,255,0.25);">🚀</div>' +
-          '<div style="display:inline-block;font-size:10px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;padding:3px 10px;border-radius:999px;background:rgba(244,63,94,0.22);color:#fda4af;border:1px solid rgba(244,63,94,0.45);margin-bottom:8px;">Compulsory Update Required</div>' +
-          '<div style="font-size:19px;font-weight:800;line-height:1.2;">StudyDuo Update v' + latestBuild + '</div>' +
-          '<div style="font-size:12px;color:#cbd5e1;margin-top:8px;line-height:1.45;">Please update StudyDuo to continue. It installs right over your app and keeps all your data &amp; login safe.</div>' +
-          '<a id="sdCompulsoryUpdBtn" href="' + apkUrl + '" target="_blank" rel="noopener" style="display:block;margin-top:16px;padding:13px 16px;border-radius:16px;background:linear-gradient(180deg,#34d399,#10b981);color:#052e16;font-size:14px;font-weight:800;text-decoration:none;box-shadow:0 5px 0 #047857;">⬇️ Update StudyDuo Now</a>' +
-        '</div>';
+      overlay.innerHTML = '<style>'
+        + '#sdCompulsoryUpdateModal{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto;background:radial-gradient(circle at 50% 25%,#3b2370,#0a0a1f 75%);font-family:system-ui,sans-serif;text-align:center}'
+        + '#sdCompulsoryUpdateModal .wrap{width:100%;max-width:330px;margin:auto}'
+        + '#sdCompulsoryUpdateModal .env{position:relative;height:150px;width:230px;margin:0 auto -34px;perspective:600px;animation:uDrop .8s cubic-bezier(.3,1.5,.5,1) both}'
+        + '#sdCompulsoryUpdateModal .env svg{position:absolute;left:0;bottom:0;width:230px;overflow:visible}'
+        + '#sdCompulsoryUpdateModal .flap{transform-origin:115px 2px;animation:uOpen .6s .9s forwards}'
+        + '#sdCompulsoryUpdateModal .seal{position:absolute;left:93px;bottom:34px;width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8fab,#b3124f);color:#fff;line-height:44px;font-size:22px;box-shadow:0 4px 8px #0006;animation:uSeal .5s .7s forwards}'
+        + '#sdCompulsoryUpdateModal .letter{position:relative;background:#fff8ec;color:#3a2440;border-radius:20px;padding:44px 22px 22px;box-shadow:0 24px 50px #000a;animation:uRise .8s 1.2s cubic-bezier(.2,1.2,.4,1) both}'
+        + '#sdCompulsoryUpdateModal h2{margin:0 0 8px;font:italic 600 27px Georgia,serif}#sdCompulsoryUpdateModal p{margin:0;font:14px/1.6 Georgia,serif;color:#6d5672}'
+        + '#sdCompulsoryUpdateModal .ver{margin-top:12px;font-size:12px;letter-spacing:2px;color:#b3124f}'
+        + '#sdCompulsoryUpdBtn{display:block;margin-top:16px;padding:15px;border-radius:99px;background:#e8356d;color:#fff;font-weight:800;text-decoration:none;box-shadow:0 6px 0 #9d1446}'
+        + '#sdCompulsoryUpdBtn:active{transform:translateY(4px);box-shadow:0 2px 0 #9d1446}'
+        + '#sdCompulsoryUpdateModal #sdNativeUpdProgBox{margin-top:30px!important}#sdCompulsoryUpdateModal #sdNativeUpdProgBox>div:first-child{overflow:visible!important;background:#e9dcd0!important;margin-right:14px}'
+        + '#sdNativeUpdBar{position:relative;background:#e8356d!important}#sdNativeUpdBar:after{content:"\\1F408";position:absolute;right:-14px;bottom:4px;font-size:24px;transform:scaleX(-1);animation:uTrot .35s infinite alternate}'
+        + '#sdCompulsoryUpdateModal #sdNativeUpdText{color:#6d5672!important}'
+        + '@keyframes uDrop{from{opacity:0;transform:translateY(-60vh) rotate(-25deg)}}@keyframes uOpen{to{transform:rotateX(180deg)}}@keyframes uSeal{to{opacity:0;transform:scale(2.2) rotate(40deg)}}@keyframes uRise{from{opacity:0;transform:translateY(-70px) scale(.6)}}@keyframes uTrot{to{margin-bottom:4px}}'
+        + '</style><div class="wrap" role="dialog" aria-modal="true" aria-label="Update required">'
+        + '<div class="env"><svg viewBox="0 0 230 120"><rect width="230" height="120" rx="12" fill="#f4b6c9"/><path d="M0 116L115 52l115 64" fill="#f9cbd9"/><path class="flap" d="M4 2h222L115 74z" fill="#e994b0"/></svg><div class="seal">&#10084;</div></div>'
+        + '<div class="letter"><h2>Mimi brought you a letter</h2><p>&ldquo;A fresh StudyDuo is ready. Update now, so we can keep studying together.&rdquo;</p>'
+        + '<div class="ver">v' + CURRENT_BUILD + ' &rarr; v' + latestBuild + '</div>'
+        + '<a id="sdCompulsoryUpdBtn" href="' + apkUrl + '" target="_blank" rel="noopener">Open my update</a></div></div>';
       document.body.appendChild(overlay);
       document.body.style.overflow = 'hidden';
     } catch (_) {}
@@ -5038,146 +5152,615 @@ const tick=()=>{checkLock();if(dailyRoll())renderAll()};setInterval(tick,30000);
 </script>
 
 
-<!-- StudyDuo Native HD Voice + Auto-Updater Bridge -->
+<!-- StudyDuo Native HD Voice + Roblox Splash + Cloud Partner Tracker + Auto-Updater -->
 <script>
 (function () {
+  const WORKER_BASE = 'https://nameless-grass-57d2.abhishekhs445.workers.dev';
+  const WORKER_KEY = 'sd_ar_2026_9f4c8e2b7a1d603e5c9b4a2f8d1e7c3a';
+  const STORE_KEY = 'studyduo_couple_world_v2';
+  const LOG_KEY = 'studyduo_daily_logs_v1';
+
   function getNativeCall() {
     return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.StudyDuoCall;
   }
 
-  function detectActivePlayer() {
+  function todayStr() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function timeLabel(ts) {
+    const d = ts ? new Date(ts) : new Date();
+    let h = d.getHours();
+    const m = String(d.getMinutes()).padStart(2, '0');
+    const ap = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    return h + ':' + m + ' ' + ap;
+  }
+
+  function loadAppState() {
     try {
-      const raw = localStorage.getItem('studyduo_couple_world_v2');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && (parsed.activePlayer === 'riya' || parsed.activePlayer === 'abhishek')) {
-          return parsed.activePlayer;
-        }
-      }
-    } catch (_) {}
+      const raw = localStorage.getItem(STORE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) { return null; }
+  }
+
+  function detectActivePlayer() {
+    const s = loadAppState();
+    if (s && (s.activePlayer === 'riya' || s.activePlayer === 'abhishek')) return s.activePlayer;
     if (document.body && document.body.classList.contains('theme-riya')) return 'riya';
     return 'abhishek';
   }
 
-  let lastSyncedPlayer = '';
-  async function syncActivePlayer(force) {
-    const nc = getNativeCall();
-    if (!nc || !nc.setActiveUser) return '';
-    const player = detectActivePlayer();
-    if (!force && player === lastSyncedPlayer) return player;
-    lastSyncedPlayer = player;
-    try {
-      await nc.setActiveUser({ user: player });
-    } catch (_) {
-      lastSyncedPlayer = '';
+  // ==================== 1. MINECRAFT PIXEL CUPID ARROW + HEART SPLASH (STUDYDUO THEME) ====================
+  function showRobloxSplash() {
+    if (document.getElementById('sdRobloxSplash')) return;
+    if (!document.getElementById('sdMcSplashCss')) {
+      const style = document.createElement('style');
+      style.id = 'sdMcSplashCss';
+      style.textContent = ''
+        + '@keyframes sdMcArrowFly{0%{transform:translate(-130px,95px);opacity:0}12%{opacity:1}54%{transform:translate(0px,0px);opacity:1}60%{transform:translate(6px,-4px)}68%,100%{transform:translate(0px,0px);opacity:1}}'
+        + '@keyframes sdMcHeartHit{0%,50%{transform:scale(1)}58%{transform:scale(1.22)}68%{transform:scale(0.94)}78%{transform:scale(1.08)}100%{transform:scale(1)}}'
+        + '@keyframes sdMcSpark1{0%,52%{opacity:0;transform:translate(0,0) scale(0.4)}62%{opacity:1;transform:translate(-34px,-32px) scale(1)}100%{opacity:0;transform:translate(-48px,-58px) scale(0.6)}}'
+        + '@keyframes sdMcSpark2{0%,52%{opacity:0;transform:translate(0,0) scale(0.4)}62%{opacity:1;transform:translate(36px,-36px) scale(1)}100%{opacity:0;transform:translate(52px,-62px) scale(0.6)}}'
+        + '@keyframes sdMcSpark3{0%,52%{opacity:0;transform:translate(0,0) scale(0.4)}62%{opacity:1;transform:translate(0px,-44px) scale(1.1)}100%{opacity:0;transform:translate(4px,-70px) scale(0.6)}}'
+        + '@keyframes sdMcSpark4{0%,52%{opacity:0;transform:translate(0,0) scale(0.4)}62%{opacity:1;transform:translate(38px,22px) scale(0.95)}100%{opacity:0;transform:translate(54px,36px) scale(0.5)}}'
+        + '@keyframes sdMcBar{0%{width:6%}52%{width:64%}100%{width:100%}}';
+      document.head.appendChild(style);
     }
-    return player;
-  }
 
-  function ensureModalRoot() {
-    let el = document.getElementById('sdNativeCallModal');
-    if (el) return el;
-    el = document.createElement('div');
-    el.id = 'sdNativeCallModal';
-    el.style.cssText = 'position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;background:rgba(9,11,20,0.82);backdrop-filter:blur(14px);padding:20px;font-family:system-ui,-apple-system,sans-serif;';
-    document.body.appendChild(el);
-    return el;
-  }
-
-  function closeModal() {
-    const el = document.getElementById('sdNativeCallModal');
-    if (el) el.style.display = 'none';
-  }
-
-  function ensureFloatingPill() {
-    let pill = document.getElementById('sdNativeFloatingPill');
-    if (pill) return pill;
-    pill = document.createElement('button');
-    pill.id = 'sdNativeFloatingPill';
-    pill.type = 'button';
-    pill.style.cssText = 'position:fixed;top:14px;right:14px;z-index:99990;display:none;align-items:center;gap:8px;padding:9px 14px;border-radius:999px;border:1px solid rgba(255,255,255,0.22);background:linear-gradient(135deg,#00C875,#7C3AED);color:#fff;font-weight:700;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,0.45);cursor:pointer;';
-    pill.addEventListener('click', function () {
-      const nc = getNativeCall();
-      if (nc) nc.openActiveCall();
-    });
-    document.body.appendChild(pill);
-    return pill;
-  }
-
-  function fmtSec(ms) {
-    if (!ms) return 'Live';
-    const s = Math.max(0, Math.floor((Date.now() - ms) / 1000));
-    const m = String(Math.floor(s / 60)).padStart(2, '0');
-    const r = String(s % 60).padStart(2, '0');
-    return m + ':' + r;
-  }
-
-  async function openReliabilitySetupModal(onReadyCall) {
-    const nc = getNativeCall();
-    const st = await nc.getSetupStatus();
-    const modal = ensureModalRoot();
-    const badge = function (ok) {
-      return ok
-        ? '<span style="color:#00D67D;font-weight:800;">Ready</span>'
-        : '<span style="color:#FBBF24;font-weight:800;">Tap to Allow</span>';
-    };
-    modal.innerHTML = ''
-      + '<div style="width:100%;max-width:350px;background:linear-gradient(180deg,#161B33,#0E1222);border:1px solid rgba(255,255,255,0.14);border-radius:24px;padding:22px;color:#fff;box-shadow:0 20px 50px rgba(0,0,0,0.5);">'
-      + '  <div style="font-size:18px;font-weight:800;margin-bottom:6px;">One-Time Call Setup</div>'
-      + '  <div style="font-size:12px;color:#A8B3D1;margin-bottom:14px;">Enable these once so StudyDuo rings even when locked & connects smoothly to Bluetooth earbuds.</div>'
-      + '  <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">'
-      + '    <button id="sdPermBtn" type="button" style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.05);color:#fff;font-size:13px;font-weight:600;"><span>Mic, Notifications & Earbuds</span>' + badge(st.mic && st.bluetooth && st.notifications) + '</button>'
-      + '    <button id="sdBatBtn" type="button" style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.05);color:#fff;font-size:13px;font-weight:600;"><span>Unrestricted Battery</span>' + badge(st.batteryUnrestricted) + '</button>'
-      + '    <button id="sdFsiBtn" type="button" style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.05);color:#fff;font-size:13px;font-weight:600;"><span>Lock-Screen Call Popup</span>' + badge(st.fullScreenIntent !== false) + '</button>'
-      + '    <button id="sdAutoBtn" type="button" style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.05);color:#fff;font-size:13px;font-weight:600;"><span>Background Autostart</span><span style="color:#60A5FA;font-weight:800;">Open</span></button>'
-      + '  </div>'
-      + '  <button id="sdDoneSetupBtn" type="button" style="width:100%;padding:13px;border-radius:14px;border:none;background:linear-gradient(135deg,#00D67D,#10B981);color:#062114;font-weight:900;font-size:14px;">Start HD Voice Call</button>'
+    const el = document.createElement('div');
+    el.id = 'sdRobloxSplash';
+    el.style.cssText = 'position:fixed;inset:0;z-index:2147483640;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 20% 0%,#1d2747 0%,#0f1422 55%,#0b0e18 100%);color:#f8fafc;font-family:Fredoka,Inter,system-ui,sans-serif;transition:opacity 0.42s ease,transform 0.42s ease;overflow:hidden;';
+    el.innerHTML = ''
+      + '<div style="position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.03) 1px,transparent 1px);background-size:24px 24px;pointer-events:none;"></div>'
+      + '<svg width="210" height="175" viewBox="0 0 210 175" shape-rendering="crispEdges" style="overflow:visible;">'
+      + '  <!-- Minecraft-style Pixel Particle Burst on Hit -->'
+      + '  <g style="animation:sdMcSpark1 2.0s steps(10) forwards;"><rect x="96" y="76" width="8" height="8" fill="#f472b6"/><rect x="104" y="68" width="6" height="6" fill="#fde047"/></g>'
+      + '  <g style="animation:sdMcSpark2 2.0s steps(10) forwards;"><rect x="104" y="76" width="8" height="8" fill="#38bdf8"/><rect x="96" y="68" width="6" height="6" fill="#f472b6"/></g>'
+      + '  <g style="animation:sdMcSpark3 2.0s steps(10) forwards;"><rect x="100" y="68" width="9" height="9" fill="#fde047"/></g>'
+      + '  <g style="animation:sdMcSpark4 2.0s steps(10) forwards;"><rect x="108" y="88" width="7" height="7" fill="#34d399"/></g>'
+      + '  <!-- Minecraft Voxel Heart -->'
+      + '  <g style="transform-origin:105px 88px;animation:sdMcHeartHit 2.0s ease forwards;">'
+      + '    <rect x="69" y="52" width="24" height="12" fill="#ec4899"/><rect x="117" y="52" width="24" height="12" fill="#ec4899"/>'
+      + '    <rect x="57" y="64" width="96" height="12" fill="#ec4899"/>'
+      + '    <rect x="57" y="76" width="96" height="12" fill="#db2777"/>'
+      + '    <rect x="69" y="88" width="72" height="12" fill="#db2777"/>'
+      + '    <rect x="81" y="100" width="48" height="12" fill="#be185d"/>'
+      + '    <rect x="93" y="112" width="24" height="12" fill="#be185d"/>'
+      + '    <rect x="99" y="124" width="12" height="8" fill="#9d174d"/>'
+      + '    <!-- Pixel Gloss Highlights -->'
+      + '    <rect x="69" y="60" width="12" height="8" fill="#fbcfe8"/>'
+      + '    <rect x="65" y="68" width="8" height="8" fill="#f9a8d4"/>'
+      + '    <rect x="125" y="60" width="8" height="6" fill="#f9a8d4"/>'
+      + '  </g>'
+      + '  <!-- Minecraft Pixel Cupid Arrow flying diagonally into Heart -->'
+      + '  <g style="animation:sdMcArrowFly 2.0s cubic-bezier(.16,.84,.44,1) forwards;">'
+      + '    <!-- Pixel Fletching (Tail Feathers) -->'
+      + '    <rect x="34" y="132" width="10" height="10" fill="#f8fafc"/>'
+      + '    <rect x="44" y="132" width="8" height="8" fill="#fbcfe8"/>'
+      + '    <rect x="34" y="122" width="8" height="8" fill="#e2e8f0"/>'
+      + '    <!-- Pixel Shaft (Gold/Wood) -->'
+      + '    <rect x="44" y="124" width="10" height="10" fill="#f59e0b"/>'
+      + '    <rect x="54" y="116" width="10" height="10" fill="#fbbf24"/>'
+      + '    <rect x="64" y="108" width="10" height="10" fill="#f59e0b"/>'
+      + '    <rect x="74" y="100" width="10" height="10" fill="#fbbf24"/>'
+      + '    <!-- Arrow Tip emerging top-right -->'
+      + '    <rect x="134" y="54" width="10" height="10" fill="#fbbf24"/>'
+      + '    <rect x="144" y="46" width="10" height="10" fill="#38bdf8"/>'
+      + '    <rect x="154" y="38" width="12" height="12" fill="#7dd3fc"/>'
+      + '    <rect x="144" y="38" width="10" height="8" fill="#38bdf8"/>'
+      + '    <rect x="154" y="50" width="8" height="10" fill="#38bdf8"/>'
+      + '  </g>'
+      + '</svg>'
+      + '<div style="margin-top:4px;font-size:26px;font-weight:900;letter-spacing:0.14em;color:#f8fafc;">STUDYDUO</div>'
+      + '<div style="margin-top:6px;padding:3px 13px;border-radius:999px;background:#192136;border:1px solid rgba(255,255,255,0.12);font-size:10px;font-weight:800;letter-spacing:0.16em;color:#f9a8d4;">ABHISHEK × RIYA</div>'
+      + '<div style="margin-top:20px;width:190px;height:6px;border-radius:4px;background:#192136;overflow:hidden;border:1px solid rgba(255,255,255,0.1);">'
+      + '  <div style="height:100%;background:linear-gradient(90deg,#3b82f6,#ec4899);animation:sdMcBar 1.95s steps(16) forwards;"></div>'
       + '</div>';
-    modal.style.display = 'flex';
-
-    document.getElementById('sdPermBtn').onclick = async function () {
-      await nc.requestCallPermissions();
-      setTimeout(function () { openReliabilitySetupModal(onReadyCall); }, 700);
-    };
-    document.getElementById('sdBatBtn').onclick = async function () {
-      await nc.openBatterySettings();
-    };
-    document.getElementById('sdFsiBtn').onclick = async function () {
-      if (nc.openFullScreenIntentSettings) await nc.openFullScreenIntentSettings();
-    };
-    document.getElementById('sdAutoBtn').onclick = async function () {
-      await nc.openAutostartSettings();
-    };
-    document.getElementById('sdDoneSetupBtn').onclick = function () {
-      localStorage.setItem('sd_call_setup_done', '1');
-      closeModal();
-      if (onReadyCall) onReadyCall();
-    };
+    document.body.appendChild(el);
+    setTimeout(function () {
+      el.style.opacity = '0';
+      el.style.transform = 'scale(1.03)';
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 420);
+    }, 2050);
   }
 
-  async function launchNativeCall() {
-    const nc = getNativeCall();
-    if (!nc) return false;
+  // ==================== 2. AUTONOMOUS FULL-SCREEN ROAMING CAT MIMI + CLEAR AUDIBLE VOICES ====================
+  let mimiAudioCtx = null;
+  let audioUnlocked = false;
+  let welcomedWithMeow = false;
+
+  function unlockAudio() {
     try {
-      const player = await syncActivePlayer(true);
-      if (localStorage.getItem('sd_call_setup_done') !== '1') {
-        openReliabilitySetupModal(function () { nc.startCall({ user: player }); });
-        return true;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!mimiAudioCtx) mimiAudioCtx = new AC();
+      if (mimiAudioCtx.state === 'suspended') mimiAudioCtx.resume();
+      audioUnlocked = true;
+      if (!welcomedWithMeow) {
+        welcomedWithMeow = true;
+        setTimeout(function () { playMimiVoice('happy'); }, 180);
       }
-      await nc.startCall({ user: player });
-      return true;
-    } catch (e) {
-      if (typeof showToast === 'function') {
-        showToast('Call error: ' + ((e && e.message) ? e.message : 'Try again'));
-      }
-      return true;
+    } catch (_) {}
+  }
+  ['pointerdown', 'touchstart', 'click', 'keydown'].forEach(function (ev) {
+    document.addEventListener(ev, unlockAudio, { passive: true });
+  });
+
+  function playMimiVoice(mood) {
+    if (!audioUnlocked || !mimiAudioCtx || document.visibilityState !== 'visible') return;
+    if (mimiAudioCtx.state === 'suspended') {
+      try { mimiAudioCtx.resume(); } catch (_) {}
+    }
+    const ctx = mimiAudioCtx;
+    const now = ctx.currentTime;
+    const mode = mood || 'happy';
+
+    function meowVoice(dur, fStart, fPeak, fEnd, f1Hz, f2Hz, vol, vibrato) {
+      const osc = ctx.createOscillator(), osc2 = ctx.createOscillator();
+      const lfo = ctx.createOscillator(), lfoGain = ctx.createGain();
+      const f1 = ctx.createBiquadFilter(), f2 = ctx.createBiquadFilter(), gain = ctx.createGain();
+      osc.type = 'sawtooth'; osc2.type = 'triangle';
+      osc.frequency.setValueAtTime(fStart, now);
+      osc.frequency.exponentialRampToValueAtTime(fPeak, now + dur * 0.34);
+      osc.frequency.exponentialRampToValueAtTime(fEnd, now + dur);
+      osc2.frequency.setValueAtTime(fStart * 2.0, now);
+      osc2.frequency.exponentialRampToValueAtTime(fPeak * 2.0, now + dur * 0.34);
+      osc2.frequency.exponentialRampToValueAtTime(fEnd * 1.98, now + dur);
+      lfo.frequency.setValueAtTime(vibrato || 20, now);
+      lfoGain.gain.setValueAtTime(16, now);
+      lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+      f1.type = 'bandpass'; f1.frequency.setValueAtTime(f1Hz, now); f1.Q.setValueAtTime(2.6, now);
+      f2.type = 'bandpass'; f2.frequency.setValueAtTime(f2Hz, now); f2.Q.setValueAtTime(3.2, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + dur * 0.14);
+      gain.gain.exponentialRampToValueAtTime(vol * 0.72, now + dur * 0.62);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(f1); osc2.connect(f1); osc.connect(f2);
+      f1.connect(gain); f2.connect(gain); gain.connect(ctx.destination);
+      osc.start(now); osc2.start(now); lfo.start(now);
+      osc.stop(now + dur + 0.04); osc2.stop(now + dur + 0.04); lfo.stop(now + dur + 0.04);
+    }
+
+    function addBreath(dur, freq, q, vol) {
+      const len = Math.floor(ctx.sampleRate * dur);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = q;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(vol, now + dur * 0.18); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+      src.start(now); src.stop(now + dur + 0.03);
+    }
+
+    if (mode === 'happy') {
+      meowVoice(0.54, 520, 880, 620, 920, 2100, 0.36, 22);
+    } else if (mode === 'sad') {
+      meowVoice(0.82, 620, 560, 300, 680, 1450, 0.34, 8);
+    } else if (mode === 'angry') {
+      meowVoice(0.46, 300, 540, 210, 540, 1800, 0.36, 34);
+      addBreath(0.5, 3400, 1.3, 0.28);
+    } else if (mode === 'yawn') {
+      meowVoice(0.92, 560, 720, 250, 740, 1300, 0.28, 6);
+      addBreath(0.8, 1100, 1.2, 0.14);
     }
   }
 
-  // Native In-App APK Updater (intercepts #sdCompulsoryUpdBtn so updates download & install inside StudyDuo)
-  let updateCachedReady = false;
-  let updateInFlight = false;
-  let updateListenerAttached = false;
+  function installRoamingCatMimi() {
+    let pet = document.getElementById('mimiFloatingPet');
+    if (!pet) {
+      pet = document.createElement('div');
+      pet.id = 'mimiFloatingPet';
+      document.body.appendChild(pet);
+    }
+    if (pet.dataset.sdFullRoam) return;
+    pet.dataset.sdFullRoam = '1';
+
+    if (!document.getElementById('sdMimiRoamCss')) {
+      const css = document.createElement('style');
+      css.id = 'sdMimiRoamCss';
+      css.textContent = ''
+        + '#mimiFloatingPet{position:fixed!important;left:0;top:0;z-index:9990;display:block!important;pointer-events:none!important;will-change:transform;user-select:none;}'
+        + '.sd-cat-svg{width:76px;height:66px;filter:drop-shadow(0 6px 10px rgba(0,0,0,0.45));overflow:visible;transition:transform 0.16s ease;}'
+        + '.sd-cat-tail{transform-origin:20px 44px;animation:sdCatTail 2.0s ease-in-out infinite;}'
+        + '.sd-cat-head{transform-origin:53px 30px;animation:sdCatHead 3.2s ease-in-out infinite;}'
+        + '.sd-cat-fl{transform-origin:45px 46px;}'
+        + '.sd-cat-fr{transform-origin:54px 46px;}'
+        + '.sd-cat-bl{transform-origin:24px 46px;}'
+        + '.sd-cat-br{transform-origin:32px 46px;}'
+        + '#mimiFloatingPet.cat-run .sd-cat-fl,#mimiFloatingPet.cat-run .sd-cat-br{animation:sdStrideA 0.24s linear infinite;}'
+        + '#mimiFloatingPet.cat-run .sd-cat-fr,#mimiFloatingPet.cat-run .sd-cat-bl{animation:sdStrideB 0.24s linear infinite;}'
+        + '#mimiFloatingPet.cat-run .sd-cat-body{animation:sdGallop 0.24s ease-in-out infinite;}'
+        + '#mimiFloatingPet.cat-trot .sd-cat-fl,#mimiFloatingPet.cat-trot .sd-cat-br{animation:sdStrideA 0.42s linear infinite;}'
+        + '#mimiFloatingPet.cat-trot .sd-cat-fr,#mimiFloatingPet.cat-trot .sd-cat-bl{animation:sdStrideB 0.42s linear infinite;}'
+        + '#mimiFloatingPet.cat-wave .sd-cat-fr{animation:sdCatWave 0.45s ease-in-out infinite;}'
+        + '#mimiFloatingPet.cat-happy .sd-cat-body{animation:sdCatHop 0.42s ease-in-out infinite;}'
+        + '#mimiFloatingPet.cat-angry .sd-cat-tail{animation:sdCatAngryTail 0.3s ease-in-out infinite;}'
+        + '#mimiFloatingPet.cat-yawn .sd-cat-head{transform:rotate(-15deg) translateY(-2px);}'
+        + '#mimiFloatingPet.cat-sad .sd-cat-head{transform:rotate(11deg) translateY(3px);}'
+        + '#mimiFloatingPet.cat-flip .sd-cat-svg{transform:scaleX(-1);}'
+        + '@keyframes sdCatTail{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(24deg)}}'
+        + '@keyframes sdCatAngryTail{0%,100%{transform:rotate(-32deg)}50%{transform:rotate(34deg)}}'
+        + '@keyframes sdCatHead{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(6deg)}}'
+        + '@keyframes sdStrideA{0%,100%{transform:rotate(-38deg)}50%{transform:rotate(38deg)}}'
+        + '@keyframes sdStrideB{0%,100%{transform:rotate(38deg)}50%{transform:rotate(-38deg)}}'
+        + '@keyframes sdGallop{0%,100%{transform:translateY(0) scaleX(1.03)}50%{transform:translateY(-5px) scaleX(0.97)}}'
+        + '@keyframes sdCatWave{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-66deg) translateY(-4px)}}'
+        + '@keyframes sdCatHop{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}';
+      document.head.appendChild(css);
+    }
+
+    pet.innerHTML = ''
+      + '<svg class="sd-cat-svg" viewBox="0 0 88 70">'
+      + '  <g class="sd-cat-body">'
+      + '    <path class="sd-cat-tail" d="M20 44 Q4 36 8 18 Q11 12 17 17" fill="none" stroke="#f59e0b" stroke-width="6.5" stroke-linecap="round"/>'
+      + '    <rect class="sd-cat-bl" x="20" y="45" width="8.5" height="16" rx="4" fill="#d97706"/>'
+      + '    <rect class="sd-cat-br" x="29" y="45" width="8.5" height="16" rx="4" fill="#f59e0b"/>'
+      + '    <ellipse cx="38" cy="42" rx="20" ry="12.5" fill="#fbbf24"/>'
+      + '    <ellipse cx="40" cy="45" rx="12" ry="7" fill="#fef3c7"/>'
+      + '    <rect class="sd-cat-fl" x="43" y="45" width="8.5" height="16" rx="4" fill="#f59e0b"/>'
+      + '    <rect class="sd-cat-fr" x="52" y="45" width="8.5" height="16" rx="4" fill="#fef3c7" stroke="#f59e0b" stroke-width="1"/>'
+      + '    <g class="sd-cat-head">'
+      + '      <polygon points="43,21 40,6 52,15" fill="#f59e0b"/><polygon points="44,18 42,10 50,15" fill="#fda4af"/>'
+      + '      <polygon points="64,21 68,6 56,15" fill="#f59e0b"/><polygon points="63,18 66,10 58,15" fill="#fda4af"/>'
+      + '      <circle cx="54" cy="27" r="13.5" fill="#fbbf24"/>'
+      + '      <ellipse cx="54" cy="31" rx="8" ry="5.5" fill="#fef3c7"/>'
+      + '      <g id="sdCatFace"></g>'
+      + '      <line x1="39" y1="28" x2="46" y2="29" stroke="#92400e" stroke-width="0.9"/>'
+      + '      <line x1="39" y1="31" x2="46" y2="31" stroke="#92400e" stroke-width="0.9"/>'
+      + '      <line x1="62" y1="29" x2="69" y2="28" stroke="#92400e" stroke-width="0.9"/>'
+      + '      <line x1="62" y1="31" x2="69" y2="31" stroke="#92400e" stroke-width="0.9"/>'
+      + '    </g>'
+      + '  </g>'
+      + '</svg>';
+
+    const faces = {
+      normal: '<circle cx="49" cy="25" r="2.2" fill="#0f172a"/><circle cx="59" cy="25" r="2.2" fill="#0f172a"/><circle cx="49.7" cy="24.3" r="0.7" fill="#fff"/><circle cx="59.7" cy="24.3" r="0.7" fill="#fff"/><polygon points="52,29 56,29 54,31.2" fill="#fb7185"/><path d="M50 32.5 Q54 35 58 32.5" fill="none" stroke="#78350f" stroke-width="1.3" stroke-linecap="round"/>',
+      happy: '<path d="M46 26 Q49 22 52 26" fill="none" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/><path d="M56 26 Q59 22 62 26" fill="none" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/><polygon points="52,29 56,29 54,31.2" fill="#fb7185"/><path d="M49 32 Q54 36.5 59 32" fill="none" stroke="#78350f" stroke-width="1.5" stroke-linecap="round"/>',
+      sad: '<circle cx="49" cy="26" r="2.3" fill="#0f172a"/><circle cx="59" cy="26" r="2.3" fill="#0f172a"/><circle cx="47.2" cy="29.5" r="1.2" fill="#38bdf8"/><polygon points="52,29 56,29 54,31" fill="#fb7185"/><path d="M50 34 Q54 31.5 58 34" fill="none" stroke="#78350f" stroke-width="1.4" stroke-linecap="round"/>',
+      angry: '<line x1="46" y1="22" x2="52" y2="25" stroke="#7f1d1d" stroke-width="1.8"/><line x1="62" y1="22" x2="56" y2="25" stroke="#7f1d1d" stroke-width="1.8"/><circle cx="49" cy="26" r="2" fill="#dc2626"/><circle cx="59" cy="26" r="2" fill="#dc2626"/><path d="M50 33 Q54 30.5 58 33" fill="none" stroke="#7f1d1d" stroke-width="1.6"/>',
+      yawn: '<path d="M46 25 Q49 27 52 25" fill="none" stroke="#0f172a" stroke-width="1.6" stroke-linecap="round"/><path d="M56 25 Q59 27 62 25" fill="none" stroke="#0f172a" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="54" cy="33" rx="3.8" ry="4.6" fill="#9f1239"/><ellipse cx="54" cy="35" rx="2.2" ry="1.8" fill="#fda4af"/>'
+    };
+
+    const faceEl = document.getElementById('sdCatFace');
+    if (faceEl) faceEl.innerHTML = faces.normal;
+
+    let x = 24, y = Math.max(120, window.innerHeight - 160);
+    let tx = x, ty = y, mode = 'sit', speed = 155;
+    let nextSwitch = performance.now() + 1400, lastT = performance.now();
+
+    function pickNextAction(now) {
+      pet.classList.remove('cat-run', 'cat-trot', 'cat-wave', 'cat-happy', 'cat-sad', 'cat-angry', 'cat-yawn');
+      const r = Math.random();
+      const padX = 88, padTop = 76, padBot = 92;
+      const maxW = Math.max(padX + 20, window.innerWidth - padX);
+      const maxH = Math.max(padTop + 40, window.innerHeight - padBot);
+
+      if (r < 0.42) {
+        mode = 'run'; speed = 165 + Math.random() * 85;
+        tx = 12 + Math.random() * (maxW - 12);
+        ty = padTop + Math.random() * (maxH - padTop);
+        pet.classList.add('cat-run');
+        if (faceEl) faceEl.innerHTML = faces.normal;
+        if (Math.random() < 0.35) playMimiVoice('happy');
+        nextSwitch = now + 4500;
+      } else if (r < 0.62) {
+        mode = 'trot'; speed = 72 + Math.random() * 35;
+        tx = 12 + Math.random() * (maxW - 12);
+        ty = padTop + Math.random() * (maxH - padTop);
+        pet.classList.add('cat-trot');
+        if (faceEl) faceEl.innerHTML = faces.normal;
+        nextSwitch = now + 4800;
+      } else if (r < 0.72) {
+        mode = 'wave'; pet.classList.add('cat-wave');
+        if (faceEl) faceEl.innerHTML = faces.happy;
+        playMimiVoice('happy');
+        nextSwitch = now + 2400;
+      } else {
+        const moods = ['happy', 'yawn', 'sad', 'angry'];
+        const pick = moods[Math.floor(Math.random() * moods.length)];
+        mode = pick;
+        pet.classList.add('cat-' + pick);
+        if (faceEl) faceEl.innerHTML = faces[pick];
+        playMimiVoice(pick);
+        nextSwitch = now + 2800 + Math.random() * 1400;
+      }
+    }
+
+    function step(now) {
+      const dt = Math.min(0.05, (now - lastT) / 1000);
+      lastT = now;
+      const pdfModal = document.getElementById('pdfViewerModal');
+      const pdfOpen = pdfModal && !pdfModal.classList.contains('hidden');
+      pet.style.opacity = pdfOpen ? '0' : '1';
+
+      if (!pdfOpen && document.visibilityState === 'visible') {
+        if (mode === 'run' || mode === 'trot') {
+          const dx = tx - x, dy = ty - y, dist = Math.hypot(dx, dy);
+          if (dx < -2) pet.classList.add('cat-flip'); else if (dx > 2) pet.classList.remove('cat-flip');
+          if (dist < 10) {
+            mode = 'sit';
+            pet.classList.remove('cat-run', 'cat-trot');
+            nextSwitch = now + 1500 + Math.random() * 1800;
+          } else {
+            x += (dx / dist) * speed * dt;
+            y += (dy / dist) * speed * dt;
+          }
+        } else if (now >= nextSwitch) {
+          pickNextAction(now);
+        }
+        pet.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0)';
+      }
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  // ==================== 3. THEME-MATCHED DETAILED PARTNER TRACKER ====================
+  let currentStudyText = 'Browsing StudyDuo';
+
+  function loadDailyLogStore() {
+    const today = todayStr();
+    try {
+      const raw = localStorage.getItem(LOG_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && parsed.date === today) return parsed;
+    } catch (_) {}
+    return { date: today, minsToday: 0, logs: [], lastStudiedAtMs: 0 };
+  }
+
+  function pushDailyLog(text, tabName) {
+    const store = loadDailyLogStore();
+    const nowTs = Date.now();
+    const clean = String(text || '').trim();
+    if (!clean) return;
+    currentStudyText = clean;
+    store.lastStudiedAtMs = nowTs;
+    const entry = timeLabel(nowTs) + ' • ' + (tabName ? '[' + tabName + '] ' : '') + clean;
+    store.logs = [entry].concat((store.logs || []).filter(function (x) { return x !== entry; })).slice(0, 15);
+    try { localStorage.setItem(LOG_KEY, JSON.stringify(store)); } catch (_) {}
+  }
+
+  function detectCurrentTabLabel() {
+    const map = { lobby: 'Lobby', ssc: 'SSC CHSL', bcom: 'B.Com & Income Tax', coop: 'Co-op Study', files: 'Notes & PDFs', planner: 'Daily Planner', calendar: 'Calendar', notes: 'PDF Notes', timer: 'Focus Timer' };
+    const pdfModal = document.getElementById('pdfViewerModal');
+    if (pdfModal && !pdfModal.classList.contains('hidden')) return 'PDF Notes Viewer';
+    const visibleView = document.querySelector('section[id^="view-"]:not(.hidden), div[id^="view-"]:not(.hidden), section[id^="tab-"]:not(.hidden), div[id^="tab-"]:not(.hidden)');
+    if (visibleView) {
+      const key = visibleView.id.replace(/^(view|tab)-/, '').toLowerCase();
+      if (map[key]) return map[key];
+    }
+    const activeBtn = document.querySelector('[data-tab].active, .nav-btn.active, [aria-selected="true"]');
+    if (activeBtn) {
+      const dt = (activeBtn.getAttribute('data-tab') || '').toLowerCase();
+      if (map[dt]) return map[dt];
+      const t = (activeBtn.textContent || '').replace(/\s+/g, ' ').trim();
+      if (t) return t.slice(0, 32);
+    }
+    return 'Lobby';
+  }
+
+  function formatAgo(ms, nowMs) {
+    if (!ms) return 'Not seen yet';
+    const diffSec = Math.max(0, Math.floor((nowMs - ms) / 1000));
+    if (diffSec < 55) return 'Online right now';
+    const mins = Math.floor(diffSec / 60);
+    if (mins < 60) return mins + 'm ago (' + timeLabel(ms) + ')';
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return hrs + 'h ago (' + timeLabel(ms) + ')';
+    return Math.floor(hrs / 24) + 'd ago';
+  }
+
+  async function workerFetch(path, method, body) {
+    const player = detectActivePlayer();
+    const res = await fetch(WORKER_BASE + path, {
+      method: method || 'GET',
+      headers: { 'Content-Type': 'application/json', 'X-StudyDuo-User': player, 'X-StudyDuo-Key': WORKER_KEY },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    const data = await res.json().catch(function () { return {}; });
+    if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    return data;
+  }
+
+  async function pushMyActivityToCloud() {
+    if (navigator.onLine === false) return;
+    const s = loadAppState() || {};
+    const store = loadDailyLogStore();
+    const tabNow = detectCurrentTabLabel();
+    const payload = {
+      date: todayStr(),
+      currentTab: tabNow,
+      currentStudy: currentStudyText || ('In ' + tabNow),
+      lastStudiedAtMs: store.lastStudiedAtMs || 0,
+      studyMinutesToday: store.minsToday || 0,
+      pomodorosToday: s.pomodorosToday || 0,
+      sscDoneToday: (s.sscCompletedToday || 0),
+      bcomDoneToday: (s.bcomCompletedToday || 0),
+      sscDoneTotal: Array.isArray(s.sscDone) ? s.sscDone.length : (s.sscDone ? Object.keys(s.sscDone).length : 0),
+      bcomDoneTotal: Array.isArray(s.bcomDone) ? s.bcomDone.length : (s.bcomDone ? Object.keys(s.bcomDone).length : 0),
+      tasksDoneToday: Array.isArray(s.tasks) ? s.tasks.filter(function (t) { return t && t.done; }).length : 0,
+      streak: s.streak || 1,
+      xp: s.xp || 0,
+      level: s.level || 1,
+      recentLogs: store.logs || []
+    };
+    try { await workerFetch('/partner/activity', 'POST', payload); } catch (_) {}
+  }
+
+  let ptSubTab = 'timeline', lastPartnerPayload = null;
+
+  function ensurePartnerTrackerCard() {
+    if (document.getElementById('sdPartnerLiveCard')) return;
+    const host = document.getElementById('view-lobby') || document.getElementById('tab-lobby') || document.querySelector('main') || document.body;
+    const card = document.createElement('div');
+    card.id = 'sdPartnerLiveCard';
+    card.style.cssText = 'margin-top:12px;padding:14px;border-radius:20px;background:#192136;border:1px solid rgba(255,255,255,0.1);box-shadow:0 10px 26px rgba(0,0,0,0.3);';
+    card.innerHTML = ''
+      + '<div class="flex items-center justify-between gap-2">'
+      + '  <div class="flex items-center gap-2.5 min-w-0">'
+      + '    <span id="sdPtDot" class="w-3 h-3 rounded-full bg-slate-500 shrink-0"></span>'
+      + '    <div class="min-w-0">'
+      + '      <div id="sdPtTitle" class="font-game text-sm font-bold text-white truncate">💞 Partner Live Tracker</div>'
+      + '      <div id="sdPtSub" class="text-[11px] text-slate-400 truncate">Tap Link &amp; enter Iloveyou once to track live</div>'
+      + '    </div>'
+      + '  </div>'
+      + '  <div class="flex items-center gap-1.5 shrink-0">'
+      + '    <button id="sdPtCallBtn" class="rbx-btn rbx-btn-green px-3 py-1 text-[11px]">📞 Call</button>'
+      + '    <button id="sdPtRefreshBtn" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-200" style="background:#212b45;border:1px solid rgba(255,255,255,0.1);">↻</button>'
+      + '  </div>'
+      + '</div>'
+      + '<div id="sdPtBody" class="hidden">'
+      + '  <div class="mt-3 grid grid-cols-2 gap-2 text-[11px]">'
+      + '    <div class="p-2.5 rounded-xl" style="background:#212b45;border:1px solid rgba(255,255,255,0.08);"><div class="text-[9px] text-slate-400 font-extrabold">📱 TAB OPEN RIGHT NOW</div><div id="sdPtTabNow" class="text-emerald-300 font-extrabold mt-0.5 truncate">—</div></div>'
+      + '    <div class="p-2.5 rounded-xl" style="background:#212b45;border:1px solid rgba(255,255,255,0.08);"><div class="text-[9px] text-slate-400 font-extrabold">📖 STUDYING RIGHT NOW</div><div id="sdPtStudyNow" class="text-pink-300 font-extrabold mt-0.5 truncate">—</div></div>'
+      + '  </div>'
+      + '  <div class="mt-2 p-2.5 rounded-xl" style="background:#212b45;border:1px solid rgba(255,255,255,0.08);">'
+      + '    <div class="flex justify-between text-[10px] font-bold"><span class="text-slate-300">Daily Study Goal</span><span id="sdPtGoalTxt" class="text-sky-300">0 / 120m (0%)</span></div>'
+      + '    <div class="mt-1.5 h-2 rounded-full overflow-hidden" style="background:#0f1422;"><div id="sdPtGoalBar" class="h-full rounded-full" style="width:0%;background:linear-gradient(90deg,#3b82f6,#ec4899,#10b981);"></div></div>'
+      + '    <div class="mt-2 grid grid-cols-4 gap-1.5 text-center">'
+      + '      <div class="p-1.5 rounded-lg" style="background:#192136;"><div id="sdPtMins" class="text-xs font-black text-sky-300">0m</div><div class="text-[9px] text-slate-400">Today</div></div>'
+      + '      <div class="p-1.5 rounded-lg" style="background:#192136;"><div id="sdPtLecs" class="text-xs font-black text-pink-300">0</div><div class="text-[9px] text-slate-400">Lectures</div></div>'
+      + '      <div class="p-1.5 rounded-lg" style="background:#192136;"><div id="sdPtTasks" class="text-xs font-black text-emerald-300">0</div><div class="text-[9px] text-slate-400">Tasks</div></div>'
+      + '      <div class="p-1.5 rounded-lg" style="background:#192136;"><div id="sdPtStreak" class="text-xs font-black text-amber-300">1🔥</div><div class="text-[9px] text-slate-400">Streak</div></div>'
+      + '    </div>'
+      + '  </div>'
+      + '  <div class="mt-2 flex gap-1.5">'
+      + '    <button id="sdPtTabTl" class="flex-1 py-1.5 rounded-xl text-[10px] font-extrabold text-pink-200" style="background:rgba(236,72,153,0.2);border:1px solid rgba(236,72,153,0.4);">🕒 What &amp; When Studied</button>'
+      + '    <button id="sdPtTabSubj" class="flex-1 py-1.5 rounded-xl text-[10px] font-extrabold text-slate-300" style="background:#212b45;border:1px solid rgba(255,255,255,0.08);">📊 Subject Totals</button>'
+      + '  </div>'
+      + '  <div id="sdPtLogs" class="mt-2 space-y-1.5 text-[11px] text-slate-200 max-h-36 overflow-y-auto"></div>'
+      + '</div>';
+    if (host.firstChild) host.insertBefore(card, host.firstChild);
+    else host.appendChild(card);
+
+    document.getElementById('sdPtRefreshBtn').addEventListener('click', function () {
+      pushMyActivityToCloud().then(pullPartnerActivityFromCloud);
+    });
+    document.getElementById('sdPtCallBtn').addEventListener('click', function () { launchNativeCall(); });
+    document.getElementById('sdPtTabTl').addEventListener('click', function () {
+      ptSubTab = 'timeline'; if (lastPartnerPayload) renderPartnerActivity(lastPartnerPayload);
+    });
+    document.getElementById('sdPtTabSubj').addEventListener('click', function () {
+      ptSubTab = 'subjects'; if (lastPartnerPayload) renderPartnerActivity(lastPartnerPayload);
+    });
+  }
+
+  function renderPartnerActivity(data) {
+    lastPartnerPayload = data;
+    ensurePartnerTrackerCard();
+    const player = detectActivePlayer();
+    const partnerName = player === 'abhishek' ? 'Riya' : 'Abhishek';
+    const dot = document.getElementById('sdPtDot');
+    const title = document.getElementById('sdPtTitle');
+    const sub = document.getElementById('sdPtSub');
+    const body = document.getElementById('sdPtBody');
+    const logsEl = document.getElementById('sdPtLogs');
+
+    if (!data || !data.linked) {
+      if (dot) dot.className = 'w-3 h-3 rounded-full bg-slate-500 shrink-0';
+      if (title) title.textContent = '💞 Link with ' + partnerName;
+      if (sub) sub.textContent = 'Tap 💞 Link above and enter Iloveyou once';
+      if (body) body.classList.add('hidden');
+      return;
+    }
+
+    try {
+      const s = loadAppState();
+      if (s && !s.coupleLinked) { s.coupleLinked = true; localStorage.setItem(STORE_KEY, JSON.stringify(s)); }
+    } catch (_) {}
+
+    const p = data.partner;
+    const nowMs = data.serverTimeMs || Date.now();
+    const ago = p ? formatAgo(p.onlineAtMs, nowMs) : 'Waiting for first open';
+    const online = ago === 'Online right now';
+
+    if (dot) dot.className = 'w-3 h-3 rounded-full shrink-0 ' + (online ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400');
+    if (title) title.textContent = '💞 ' + partnerName + ' • ' + (online ? '🟢 Online now' : '⚪ Last online ' + ago);
+
+    if (!p) {
+      if (sub) sub.textContent = 'Linked! Waiting for ' + partnerName + ' to open StudyDuo.';
+      if (body) body.classList.add('hidden');
+      return;
+    }
+
+    body.classList.remove('hidden');
+    const isSameDay = p.date === todayStr();
+    const mins = isSameDay ? (p.studyMinutesToday || 0) : 0;
+    const lecs = isSameDay ? ((p.sscDoneToday || 0) + (p.bcomDoneToday || 0)) : 0;
+    const tasks = isSameDay ? (p.tasksDoneToday || 0) : 0;
+    const pct = Math.min(100, Math.round((mins / 120) * 100));
+
+    if (sub) {
+      const lastSt = p.lastStudiedAtMs ? ('Last studied at ' + timeLabel(p.lastStudiedAtMs)) : 'No study logged yet today';
+      sub.textContent = lastSt + ' • Lv.' + (p.level || 1);
+    }
+    document.getElementById('sdPtTabNow').textContent = p.currentTab || 'Lobby';
+    document.getElementById('sdPtStudyNow').textContent = p.currentStudy || ('In ' + (p.currentTab || 'Lobby'));
+    document.getElementById('sdPtGoalTxt').textContent = mins + ' / 120m (' + pct + '%)';
+    document.getElementById('sdPtGoalBar').style.width = pct + '%';
+    document.getElementById('sdPtMins').textContent = mins + 'm';
+    document.getElementById('sdPtLecs').textContent = String(lecs);
+    document.getElementById('sdPtTasks').textContent = String(tasks);
+    document.getElementById('sdPtStreak').textContent = (p.streak || 1) + '🔥';
+
+    const tlBtn = document.getElementById('sdPtTabTl');
+    const sbBtn = document.getElementById('sdPtTabSubj');
+    if (tlBtn && sbBtn) {
+      tlBtn.style.background = ptSubTab === 'timeline' ? 'rgba(236,72,153,0.22)' : '#212b45';
+      tlBtn.style.borderColor = ptSubTab === 'timeline' ? 'rgba(236,72,153,0.45)' : 'rgba(255,255,255,0.08)';
+      sbBtn.style.background = ptSubTab === 'subjects' ? 'rgba(59,130,246,0.24)' : '#212b45';
+      sbBtn.style.borderColor = ptSubTab === 'subjects' ? 'rgba(59,130,246,0.45)' : 'rgba(255,255,255,0.08)';
+    }
+
+    if (ptSubTab === 'subjects') {
+      logsEl.innerHTML = ''
+        + '<div class="p-2 rounded-xl flex justify-between" style="background:#212b45;"><span>🧾 B.Com &amp; Income Tax</span><strong class="text-pink-300">' + (p.bcomDoneTotal || 0) + ' total (' + (isSameDay ? (p.bcomDoneToday || 0) : 0) + ' today)</strong></div>'
+        + '<div class="p-2 rounded-xl flex justify-between" style="background:#212b45;"><span>🎯 SSC CHSL Lectures</span><strong class="text-sky-300">' + (p.sscDoneTotal || 0) + ' total (' + (isSameDay ? (p.sscDoneToday || 0) : 0) + ' today)</strong></div>'
+        + '<div class="p-2 rounded-xl flex justify-between" style="background:#212b45;"><span>🍅 Focus Pomodoros</span><strong class="text-emerald-300">' + (isSameDay ? (p.pomodorosToday || 0) : 0) + ' today</strong></div>';
+    } else {
+      const logs = isSameDay && Array.isArray(p.recentLogs) ? p.recentLogs : [];
+      if (logs.length > 0) {
+        logsEl.innerHTML = logs.slice(0, 8).map(function (item) {
+          return '<div class="px-2.5 py-2 rounded-xl truncate" style="background:#212b45;border:1px solid rgba(255,255,255,0.06);">🕒 ' + String(item).replace(/</g, '&lt;') + '</div>';
+        }).join('');
+      } else {
+        logsEl.innerHTML = '<div class="px-2.5 py-2 rounded-xl text-slate-400" style="background:#212b45;">No lectures or tasks logged yet today.</div>';
+      }
+    }
+  }
+
+  async function pullPartnerActivityFromCloud() {
+    if (navigator.onLine === false) return;
+    try { renderPartnerActivity(await workerFetch('/partner/activity', 'GET')); } catch (_) {}
+  }
+
+  async function handleEasyIloveyouLink(code) {
+    const clean = String(code || '').toLowerCase().replace(/\s+/g, '');
+    if (clean !== 'iloveyou') {
+      if (typeof showToast === 'function') showToast('Enter code: Iloveyou 💔');
+      return;
+    }
+    try {
+      await workerFetch('/partner/link', 'POST', { code: 'Iloveyou' });
+      const s = loadAppState();
+      if (s) { s.coupleLinked = true; localStorage.setItem(STORE_KEY, JSON.stringify(s)); }
+      pushDailyLog('Linked StudyDuo with partner', 'Lobby');
+      await pushMyActivityToCloud();
+      await pullPartnerActivityFromCloud();
+      const modal = document.getElementById('syncModal');
+      if (modal) modal.classList.add('hidden');
+      if (typeof showToast === 'function') showToast('💞 Linked! Live tracking is ON.');
+    } catch (e) {
+      if (typeof showToast === 'function') showToast('Link error: ' + (e.message || 'Check internet'));
+    }
+  }
+
+  // ==================== 4. NATIVE IN-APP APK UPDATER & CALLING BRIDGE ====================
+  let updateCachedReady = false, updateInFlight = false, updateListenerAttached = false, lastSyncedPlayer = null;
 
   function ensureUpdateProgressUi(btn) {
     let box = document.getElementById('sdNativeUpdProgBox');
@@ -5185,11 +5768,7 @@ const tick=()=>{checkLock();if(dailyRoll())renderAll()};setInterval(tick,30000);
     box = document.createElement('div');
     box.id = 'sdNativeUpdProgBox';
     box.style.cssText = 'margin-top:12px;text-align:left;';
-    box.innerHTML = ''
-      + '<div style="height:8px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden;">'
-      + '  <div id="sdNativeUpdBar" style="height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#34d399,#38bdf8);transition:width 0.18s ease;"></div>'
-      + '</div>'
-      + '<div id="sdNativeUpdText" style="margin-top:6px;font-size:11px;color:#cbd5e1;text-align:center;">Preparing update...</div>';
+    box.innerHTML = '<div style="height:8px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden;"><div id="sdNativeUpdBar" style="height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#34d399,#38bdf8);transition:width 0.18s ease;"></div></div><div id="sdNativeUpdText" style="margin-top:6px;font-size:11px;color:#cbd5e1;text-align:center;">Preparing update...</div>';
     if (btn && btn.parentNode) btn.parentNode.appendChild(box);
     return box;
   }
@@ -5199,7 +5778,6 @@ const tick=()=>{checkLock();if(dailyRoll())renderAll()};setInterval(tick,30000);
     const apkUrl = btn.getAttribute('href') || '';
     if (!nc || !nc.downloadAndInstallUpdate || !apkUrl) return false;
     if (updateInFlight) return true;
-
     ensureUpdateProgressUi(btn);
     const bar = document.getElementById('sdNativeUpdBar');
     const txt = document.getElementById('sdNativeUpdText');
@@ -5233,83 +5811,140 @@ const tick=()=>{checkLock();if(dailyRoll())renderAll()};setInterval(tick,30000);
       if (updateCachedReady && nc.installCachedUpdate) {
         btn.textContent = 'Opening Installer...';
         const r = await nc.installCachedUpdate();
-        if (r && r.needsPermission) {
-          btn.textContent = 'Tap to Install Update';
-        } else {
-          btn.textContent = 'Tap to Install Again';
-        }
+        btn.textContent = (r && r.needsPermission) ? 'Tap to Install Update' : 'Tap to Install Again';
         updateInFlight = false;
         return true;
       }
-
       btn.textContent = 'Downloading Update...';
       if (bar) bar.style.width = '4%';
       if (txt) txt.textContent = 'Connecting to update server...';
       const res = await nc.downloadAndInstallUpdate({ url: apkUrl });
-      if (res && res.needsPermission) {
-        updateCachedReady = true;
-        btn.textContent = 'Tap to Install Update';
-      } else {
-        updateCachedReady = true;
-        btn.textContent = 'Tap to Install Again';
-      }
+      updateCachedReady = true;
+      btn.textContent = (res && res.needsPermission) ? 'Tap to Install Update' : 'Tap to Install Again';
       updateInFlight = false;
       return true;
-    } catch (_) {
+    } catch (e) {
       updateInFlight = false;
-      if (txt) txt.textContent = 'Opening browser download instead...';
-      btn.textContent = 'Update StudyDuo Now';
-      window.open(apkUrl, '_blank', 'noopener');
+      btn.textContent = 'Retry In-App Update';
+      if (txt) txt.textContent = 'Update error: ' + (e && e.message ? e.message : 'Check internet');
       return true;
     }
   }
 
-  // Capture-phase interceptor for Call buttons & Compulsory Update button
+  async function syncActivePlayer(force) {
+    const nc = getNativeCall();
+    if (!nc || !nc.setActiveUser) return;
+    const player = detectActivePlayer();
+    if (!force && player === lastSyncedPlayer) return;
+    lastSyncedPlayer = player;
+    try { await nc.setActiveUser({ user: player }); } catch (_) {}
+  }
+
+  async function launchNativeCall() {
+    const nc = getNativeCall();
+    if (!nc) return false;
+    await syncActivePlayer(true);
+    try { await nc.startCall({}); return true; }
+    catch (e) { if (typeof showToast === 'function') showToast('Call failed: ' + (e.message || 'Check internet')); return true; }
+  }
+
+  function ensureFloatingPill() {
+    let pill = document.getElementById('sdNativeCallPill');
+    if (pill) return pill;
+    pill = document.createElement('button');
+    pill.id = 'sdNativeCallPill';
+    pill.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:99999;display:none;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;background:#0d9488;color:#fff;font-size:12px;font-weight:800;border:1px solid rgba(255,255,255,0.35);box-shadow:0 8px 24px rgba(0,0,0,0.35);';
+    pill.addEventListener('click', function () {
+      const nc = getNativeCall();
+      if (nc && nc.openActiveCall) nc.openActiveCall();
+    });
+    document.body.appendChild(pill);
+    return pill;
+  }
+
+  function fmtSec(startedAtMs) {
+    if (!startedAtMs) return '00:00';
+    const s = Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000));
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+
   document.addEventListener('click', function (ev) {
     const nc = getNativeCall();
+    const easyLinkBtn = ev.target && ev.target.closest && ev.target.closest('#connectLiveBtn, #linkCoupleCodeBtn, #sdEasyLinkBtn');
+    if (easyLinkBtn) {
+      ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+      const inp = document.getElementById('coupleSecretInput');
+      handleEasyIloveyouLink(inp ? inp.value : '');
+      return;
+    }
+    const tabBtn = ev.target && ev.target.closest && ev.target.closest('[data-tab], .nav-btn');
+    if (tabBtn) {
+      setTimeout(function () {
+        const t = detectCurrentTabLabel();
+        currentStudyText = 'Opened ' + t;
+        pushMyActivityToCloud();
+      }, 220);
+    }
+    const lecEl = ev.target && ev.target.closest && ev.target.closest('.ssc-check-btn, .bcom-check-btn, a[href*="youtu"]');
+    if (lecEl) {
+      const card = lecEl.closest('div, li, article');
+      const titleTxt = (card && card.textContent) ? card.textContent.replace(/\s+/g, ' ').trim().slice(0, 62) : 'Study Lecture';
+      pushDailyLog(titleTxt, detectCurrentTabLabel());
+      setTimeout(pushMyActivityToCloud, 500);
+    }
+    const taskCheck = ev.target && ev.target.closest && ev.target.closest('[data-task], .task-check-btn');
+    if (taskCheck) {
+      pushDailyLog('Completed a daily study task', detectCurrentTabLabel());
+      setTimeout(pushMyActivityToCloud, 500);
+    }
     if (!nc) return;
-
     const updBtn = ev.target && ev.target.closest && ev.target.closest('#sdCompulsoryUpdBtn');
     if (updBtn && nc.downloadAndInstallUpdate) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      ev.stopImmediatePropagation();
+      ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
       handleNativeUpdateClick(updBtn);
       return;
     }
-
-    const callBtn = ev.target && ev.target.closest
-      && ev.target.closest('#headerCallPartnerBtn, #lobbyCallPartnerBtn, #modalCallPartnerBtn');
+    const callBtn = ev.target && ev.target.closest && ev.target.closest('#headerCallPartnerBtn, #lobbyCallPartnerBtn, #modalCallPartnerBtn');
     if (callBtn) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      ev.stopImmediatePropagation();
+      ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
       launchNativeCall();
       return;
     }
-
-    // If user switches StudyDuo profile, re-sync active player shortly after
     if (ev.target && ev.target.closest && ev.target.closest('#switchPlayerTopBtn, [data-player]')) {
-      setTimeout(function () { syncActivePlayer(true); }, 350);
+      setTimeout(function () {
+        syncActivePlayer(true);
+        pushMyActivityToCloud().then(pullPartnerActivityFromCloud);
+      }, 350);
     }
   }, true);
 
-  function initNativeCallBridge() {
+  function initBridge() {
+    showRobloxSplash();
+    installRoamingCatMimi();
+    ensurePartnerTrackerCard();
+
+    setInterval(function () {
+      if (document.visibilityState === 'visible') {
+        const store = loadDailyLogStore();
+        store.minsToday = (store.minsToday || 0) + 1;
+        try { localStorage.setItem(LOG_KEY, JSON.stringify(store)); } catch (_) {}
+      }
+    }, 60000);
+
+    setTimeout(function () { pushMyActivityToCloud().then(pullPartnerActivityFromCloud); }, 1500);
+    setInterval(function () {
+      if (document.visibilityState === 'visible') pushMyActivityToCloud().then(pullPartnerActivityFromCloud);
+    }, 20000);
+
     const nc = getNativeCall();
     if (!nc) return;
-
     const origStart = window.startPartnerVoiceCall;
     window.startPartnerVoiceCall = async function () {
       const handled = await launchNativeCall();
-      if (!handled && typeof origStart === 'function') {
-        return origStart.apply(this, arguments);
-      }
+      if (!handled && typeof origStart === 'function') return origStart.apply(this, arguments);
     };
-
-    // Sync active StudyDuo profile + FCM token automatically on launch
     syncActivePlayer(true);
 
-    // Floating Snapchat-style call pill when call is minimized + keep active player synced
     const pill = ensureFloatingPill();
     setInterval(async function () {
       syncActivePlayer(false);
@@ -5326,12 +5961,10 @@ const tick=()=>{checkLock();if(dailyRoll())renderAll()};setInterval(tick,30000);
     }, 1200);
   }
 
-  if (document.readyState === 'loading') {
-    window.addEventListener('DOMContentLoaded', initNativeCallBridge);
-  } else {
-    initNativeCallBridge();
-  }
+  if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', initBridge);
+  else initBridge();
 })();
+
 </script>
 </body>
 </html>
