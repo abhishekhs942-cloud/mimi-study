@@ -45,10 +45,10 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Inject Native Calling Suite (Agora HD Voice + FCM + In-App Updater + arm64-v8a Shrink)
+      - name: Inject Native Calling Suite, Roblox Splash, In-App Updater & arm64-v8a Shrink
         run: |
           python3 - << 'EOF'
-          import os, re, shutil, zipfile
+          import os, re, shutil, zipfile, glob
 
           # 1. Copy google-services.json into android/app/
           if os.path.exists('google-services.json'):
@@ -56,7 +56,7 @@ jobs:
           else:
               raise SystemExit("ERROR: google-services.json missing at repo root!")
 
-          # 2. Extract native-call-bundle.zip (Java sources, avatars & compact OGG chimes) into android/app/src/main/
+          # 2. Extract native-call-bundle.zip (Java sources, avatars & loud OGG chimes) into android/app/src/main/
           if os.path.exists('native-call-bundle.zip'):
               with zipfile.ZipFile('native-call-bundle.zip', 'r') as zf:
                   zf.extractall('android/app/src/main')
@@ -106,7 +106,42 @@ jobs:
               ag = ag.replace('dependencies {', 'dependencies {\n' + deps_snippet, 1)
           open(app_gradle, 'w', encoding='utf-8').write(ag)
 
-          # 4b. Ensure Capacitor's file_paths.xml allows cache-path for native in-app APK installer
+          # 4b. Replace Capacitor's white blue-logo splash screens with dark Roblox-style StudyDuo launch screen
+          for sp in glob.glob('android/app/src/main/res/drawable*/splash.png'):
+              try:
+                  os.remove(sp)
+              except Exception:
+                  pass
+          os.makedirs('android/app/src/main/res/drawable', exist_ok=True)
+          open('android/app/src/main/res/drawable/splash.xml', 'w', encoding='utf-8').write(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">\n'
+              '    <item android:drawable="@android:color/black" />\n'
+              '    <item>\n'
+              '        <shape android:shape="rectangle">\n'
+              '            <solid android:color="#080C17" />\n'
+              '        </shape>\n'
+              '    </item>\n'
+              '    <item android:gravity="center" android:width="112dp" android:height="112dp">\n'
+              '        <bitmap android:gravity="fill" android:src="@mipmap/ic_launcher" />\n'
+              '    </item>\n'
+              '</layer-list>\n'
+          )
+          os.makedirs('android/app/src/main/res/values-v31', exist_ok=True)
+          open('android/app/src/main/res/values-v31/styles.xml', 'w', encoding='utf-8').write(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<resources>\n'
+              '    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">\n'
+              '        <item name="android:windowSplashScreenBackground">#080C17</item>\n'
+              '        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>\n'
+              '        <item name="android:windowBackground">@drawable/splash</item>\n'
+              '        <item name="android:statusBarColor">#080C17</item>\n'
+              '        <item name="android:navigationBarColor">#080C17</item>\n'
+              '    </style>\n'
+              '</resources>\n'
+          )
+
+          # 4c. Ensure Capacitor's file_paths.xml allows cache-path for native in-app APK installer
           fp_path = 'android/app/src/main/res/xml/file_paths.xml'
           if os.path.exists(fp_path):
               fp_txt = open(fp_path, 'r', encoding='utf-8').read()
@@ -274,4 +309,4 @@ jobs:
         run: |
           gh release create "v${{ github.run_number }}" StudyDuo.apk \
             --title "StudyDuo v${{ github.run_number }}" \
-            --notes "Compulsory update — Zero-Login Native HD Voice Calling, Smaller APK, and In-App Auto-Updater. Installs over existing app, keeps all data."
+            --notes "StudyDuo Update — 6 Income Tax Lectures, Roblox Launch Screen, Realistic Always-On Mimi Cat, One-Code Iloveyou Partner Activity Tracker, and Louder Outgoing Ring."
