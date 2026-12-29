@@ -1,6 +1,7 @@
 {
   "project_info": {
     "project_number": "48308800663",
+    "firebase_url": "https://studyduo-call-default-rtdb.asia-southeast1.firebasedatabase.app",
     "project_id": "studyduo-call",
     "storage_bucket": "studyduo-call.firebasestorage.app"
   },
@@ -10,6 +11,25 @@
         "mobilesdk_app_id": "1:48308800663:android:fddb58c3ea607348f26dd2",
         "android_client_info": {
           "package_name": "com.abhishekriya.studyduo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA6RXcl61nTe7hv_k-7w1wFyvRnWA5tJZI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:48308800663:android:dbd9906d2d0b667ff26dd2",
+        "android_client_info": {
+          "package_name": "com.abhishekriya.studyduo.v2"
         }
       },
       "oauth_client": [],

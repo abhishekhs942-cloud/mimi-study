@@ -281,6 +281,9 @@ export default {
         if (!existing || (body.callId && existing.callId !== body.callId)) {
           return jsonResponse({ error: "Call expired" }, 404);
         }
+        if (existing.status === "ringing" && existing.calleeUid !== user.uid) {
+          return jsonResponse({ error: "Only the person being called can answer" }, 409);
+        }
         const activeCall = {
           ...existing,
           status: "active",
@@ -450,6 +453,15 @@ async function rtdbRequest(accessToken, path, method, body) {
 }
 
 async function sendFcmDataPush(accessToken, projectId, targetUid, data) {
+  // A failed push must not fail a call whose state is already saved.
+  try {
+    return await deliverFcm(accessToken, projectId, targetUid, data);
+  } catch {
+    return false;
+  }
+}
+
+async function deliverFcm(accessToken, projectId, targetUid, data) {
   const userDoc = await rtdbRequest(accessToken, `/users/${targetUid}`, "GET");
   if (!userDoc || !userDoc.fcmToken) return false;
 
