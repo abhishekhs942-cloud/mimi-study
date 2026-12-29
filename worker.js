@@ -86,6 +86,63 @@ export default {
       const googleAccessToken = await getGoogleAccessToken(serviceAccount);
       const now = Date.now();
 
+      if (pathname === "/partner/link" && req.method === "POST") {
+        const body = await readJsonBody(req);
+        const code = String(body.code || "").toLowerCase().replace(/\s+/g, "");
+        if (code !== "iloveyou") {
+          return jsonResponse({ error: "Wrong partner code. Enter Iloveyou." }, 403);
+        }
+        const linkData = {
+          linked: true,
+          linkedAtMs: now,
+          linkedBy: DISPLAY_NAME[user.uid],
+        };
+        await rtdbRequest(googleAccessToken, "/partner/link", "PUT", linkData);
+        return jsonResponse({ ok: true, linked: true, link: linkData });
+      }
+
+      if (pathname === "/partner/activity" && req.method === "POST") {
+        const body = await readJsonBody(req);
+        const snapshot = {
+          uid: user.uid,
+          name: DISPLAY_NAME[user.uid],
+          date: String(body.date || "").slice(0, 16),
+          onlineAtMs: now,
+          currentTab: String(body.currentTab || "Lobby").slice(0, 48),
+          currentStudy: String(body.currentStudy || "Browsing StudyDuo").slice(0, 96),
+          lastStudiedAtMs: Number(body.lastStudiedAtMs) || 0,
+          mood: String(body.mood || "").slice(0, 48),
+          studyMinutesToday: Math.max(0, Number(body.studyMinutesToday) || 0),
+          pomodorosToday: Math.max(0, Number(body.pomodorosToday) || 0),
+          sscDoneToday: Math.max(0, Number(body.sscDoneToday) || 0),
+          bcomDoneToday: Math.max(0, Number(body.bcomDoneToday) || 0),
+          sscDoneTotal: Math.max(0, Number(body.sscDoneTotal) || 0),
+          bcomDoneTotal: Math.max(0, Number(body.bcomDoneTotal) || 0),
+          tasksDoneToday: Math.max(0, Number(body.tasksDoneToday) || 0),
+          streak: Math.max(0, Number(body.streak) || 0),
+          xp: Math.max(0, Number(body.xp) || 0),
+          level: Math.max(1, Number(body.level) || 1),
+          recentLogs: Array.isArray(body.recentLogs) ? body.recentLogs.slice(0, 15) : [],
+        };
+        await rtdbRequest(googleAccessToken, `/partner/activity/${user.uid}`, "PUT", snapshot);
+        return jsonResponse({ ok: true, serverTimeMs: now });
+      }
+
+      if (pathname === "/partner/activity" && req.method === "GET") {
+        const [linkData, meData, partnerData] = await Promise.all([
+          rtdbRequest(googleAccessToken, "/partner/link", "GET"),
+          rtdbRequest(googleAccessToken, `/partner/activity/${user.uid}`, "GET"),
+          rtdbRequest(googleAccessToken, `/partner/activity/${peerUid}`, "GET"),
+        ]);
+        return jsonResponse({
+          ok: true,
+          linked: Boolean(linkData && linkData.linked),
+          serverTimeMs: now,
+          me: meData || null,
+          partner: partnerData || null,
+        });
+      }
+
       if (pathname === "/register-device" && req.method === "POST") {
         const body = await readJsonBody(req);
         const fcmToken = String(body.fcmToken || "").trim();
@@ -303,7 +360,7 @@ export default {
       if ((pathname === "/call/decline" || pathname === "/call/cancel") && req.method === "POST") {
         const body = await readJsonBody(req);
         const existing = await rtdbRequest(googleAccessToken, "/calls/current", "GET");
-        if (existing && typeof existing === "object") {
+        if (existing && (existing.status === "ringing" || existing.status === "active")) {
           const matchesId = body.callId
             ? existing.callId === body.callId
             : (existing.status === "active" || existing.callerUid === user.uid);
