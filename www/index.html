@@ -5571,21 +5571,30 @@ const tick=()=>{checkLock();if(dailyRoll())renderAll()};setInterval(tick,30000);
     const s = loadAppState() || {};
     const store = loadDailyLogStore();
     const tabNow = detectCurrentTabLabel();
+    const countOn = function (o) { return Object.values(o || {}).filter(Boolean).length; };
+    const me = (s.players && s.players[detectActivePlayer()]) || {};
+    if (store.baseSsc === undefined) {
+      store.baseSsc = countOn(s.completedSsc);
+      store.baseBcom = countOn(s.completedBcom);
+      store.baseTimer = (s.timerLog || []).length;
+      try { localStorage.setItem(LOG_KEY, JSON.stringify(store)); } catch (_) {}
+    }
     const payload = {
       date: todayStr(),
       currentTab: tabNow,
       currentStudy: currentStudyText || ('In ' + tabNow),
       lastStudiedAtMs: store.lastStudiedAtMs || 0,
       studyMinutesToday: store.minsToday || 0,
-      pomodorosToday: s.pomodorosToday || 0,
-      sscDoneToday: (s.sscCompletedToday || 0),
-      bcomDoneToday: (s.bcomCompletedToday || 0),
-      sscDoneTotal: Array.isArray(s.sscDone) ? s.sscDone.length : (s.sscDone ? Object.keys(s.sscDone).length : 0),
-      bcomDoneTotal: Array.isArray(s.bcomDone) ? s.bcomDone.length : (s.bcomDone ? Object.keys(s.bcomDone).length : 0),
-      tasksDoneToday: Array.isArray(s.tasks) ? s.tasks.filter(function (t) { return t && t.done; }).length : 0,
-      streak: s.streak || 1,
-      xp: s.xp || 0,
-      level: s.level || 1,
+      pomodorosToday: s.dayBase ? (s.timerLog || []).length - (store.baseTimer || 0) : 0,
+      sscDoneToday: Math.max(0, countOn(s.completedSsc) - store.baseSsc),
+      bcomDoneToday: Math.max(0, countOn(s.completedBcom) - store.baseBcom),
+      sscDoneTotal: countOn(s.completedSsc),
+      bcomDoneTotal: countOn(s.completedBcom),
+      tasksDoneToday: countOn(s.dailyDone),
+      streak: s.streak || 0,
+      xp: me.xp || 0,
+      level: Math.floor((me.xp || 0) / 100) + 1,
+      mood: me.mood || '',
       recentLogs: store.logs || []
     };
     try { await workerFetch('/partner/activity', 'POST', payload); } catch (_) {}
@@ -5898,12 +5907,7 @@ const tick=()=>{checkLock();if(dailyRoll())renderAll()};setInterval(tick,30000);
       setTimeout(pushMyActivityToCloud, 500);
     }
     if (!nc) return;
-    const updBtn = ev.target && ev.target.closest && ev.target.closest('#sdCompulsoryUpdBtn');
-    if (updBtn && nc.downloadAndInstallUpdate) {
-      ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
-      handleNativeUpdateClick(updBtn);
-      return;
-    }
+    /* #sdCompulsoryUpdBtn opens direct apkUrl in Chrome cleanly (no native dropper) */
     const callBtn = ev.target && ev.target.closest && ev.target.closest('#headerCallPartnerBtn, #lobbyCallPartnerBtn, #modalCallPartnerBtn');
     if (callBtn) {
       ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
