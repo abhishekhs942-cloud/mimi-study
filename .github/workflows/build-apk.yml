@@ -106,37 +106,53 @@ jobs:
               ag = ag.replace('dependencies {', 'dependencies {\n' + deps_snippet, 1)
           open(app_gradle, 'w', encoding='utf-8').write(ag)
 
-          # 4b. Replace Capacitor's white blue-logo splash screens with dark Roblox-style StudyDuo launch screen
+          # 4b. Replace Capacitor's white splash with a crash-safe dark StudyDuo launch screen
+          # (Uses a real PNG drawable instead of <bitmap src="@mipmap/ic_launcher">, which crashes on Android 8+ adaptive icons)
           for sp in glob.glob('android/app/src/main/res/drawable*/splash.png'):
               try:
                   os.remove(sp)
               except Exception:
                   pass
           os.makedirs('android/app/src/main/res/drawable', exist_ok=True)
-          open('android/app/src/main/res/drawable/splash.xml', 'w', encoding='utf-8').write(
-              '<?xml version="1.0" encoding="utf-8"?>\n'
-              '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">\n'
-              '    <item android:drawable="@android:color/black" />\n'
-              '    <item>\n'
-              '        <shape android:shape="rectangle">\n'
-              '            <solid android:color="#080C17" />\n'
-              '        </shape>\n'
-              '    </item>\n'
-              '    <item android:gravity="center" android:width="112dp" android:height="112dp">\n'
-              '        <bitmap android:gravity="fill" android:src="@mipmap/ic_launcher" />\n'
-              '    </item>\n'
-              '</layer-list>\n'
-          )
+          has_launch_png = False
+          if os.path.exists('www/icon-512.png'):
+              shutil.copy2('www/icon-512.png', 'android/app/src/main/res/drawable/sd_launch_icon.png')
+              has_launch_png = True
+          if has_launch_png:
+              splash_xml = (
+                  '<?xml version="1.0" encoding="utf-8"?>\n'
+                  '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">\n'
+                  '    <item>\n'
+                  '        <shape android:shape="rectangle">\n'
+                  '            <solid android:color="#0f1422" />\n'
+                  '        </shape>\n'
+                  '    </item>\n'
+                  '    <item android:drawable="@drawable/sd_launch_icon" android:gravity="center" android:width="112dp" android:height="112dp" />\n'
+                  '</layer-list>\n'
+              )
+          else:
+              splash_xml = (
+                  '<?xml version="1.0" encoding="utf-8"?>\n'
+                  '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">\n'
+                  '    <item>\n'
+                  '        <shape android:shape="rectangle">\n'
+                  '            <solid android:color="#0f1422" />\n'
+                  '        </shape>\n'
+                  '    </item>\n'
+                  '</layer-list>\n'
+              )
+          open('android/app/src/main/res/drawable/splash.xml', 'w', encoding='utf-8').write(splash_xml)
           os.makedirs('android/app/src/main/res/values-v31', exist_ok=True)
+          icon_item = '        <item name="android:windowSplashScreenAnimatedIcon">@drawable/sd_launch_icon</item>\n' if has_launch_png else ''
           open('android/app/src/main/res/values-v31/styles.xml', 'w', encoding='utf-8').write(
               '<?xml version="1.0" encoding="utf-8"?>\n'
               '<resources>\n'
               '    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">\n'
-              '        <item name="android:windowSplashScreenBackground">#080C17</item>\n'
-              '        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>\n'
+              '        <item name="android:windowSplashScreenBackground">#0f1422</item>\n'
+              + icon_item +
               '        <item name="android:windowBackground">@drawable/splash</item>\n'
-              '        <item name="android:statusBarColor">#080C17</item>\n'
-              '        <item name="android:navigationBarColor">#080C17</item>\n'
+              '        <item name="android:statusBarColor">#0f1422</item>\n'
+              '        <item name="android:navigationBarColor">#0f1422</item>\n'
               '    </style>\n'
               '</resources>\n'
           )
