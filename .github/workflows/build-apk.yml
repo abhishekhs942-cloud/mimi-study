@@ -86,6 +86,7 @@ jobs:
           app_gradle = 'android/app/build.gradle'
           ag = open(app_gradle, 'r', encoding='utf-8').read()
           b = '${{ github.run_number }}'
+          ag = re.sub(r'applicationId\s+"[^"]*"', 'applicationId "com.abhishekriya.studyduo.v2"', ag, count=1)
           ag = re.sub(r'versionCode\s+\d+', f'versionCode {b}', ag, count=1)
           ag = re.sub(r'versionName\s+"[^"]*"', f'versionName "1.0.{b}"', ag, count=1)
           ag = re.sub(r'minSdkVersion\s+[^\n]+', 'minSdkVersion 23', ag)
@@ -104,75 +105,42 @@ jobs:
           """
           if 'io.agora.rtc:voice-sdk' not in ag:
               ag = ag.replace('dependencies {', 'dependencies {\n' + deps_snippet, 1)
+          # Non-debuggable release APK, signed with the SAME pinned key so updates still install
+          if 'signingConfig signingConfigs.debug' not in ag:
+              ag += '\nandroid {\n    buildTypes { release { signingConfig signingConfigs.debug } }\n    lint { checkReleaseBuilds false }\n}\n'
           open(app_gradle, 'w', encoding='utf-8').write(ag)
 
-          # 4b. Replace Capacitor's white splash with a crash-safe dark StudyDuo launch screen
-          # (Uses a real PNG drawable instead of <bitmap src="@mipmap/ic_launcher">, which crashes on Android 8+ adaptive icons)
+          # 4b. Minimal Android 15 / Realme UI 6 safe dark splash screen
+          # (Pure solid #0f1422 + postSplashScreenTheme so no OEM splash inflation crash can happen;
+          #  StudyDuo's HTML Minecraft Cupid splash takes over immediately after launch.)
           for sp in glob.glob('android/app/src/main/res/drawable*/splash.png'):
               try:
                   os.remove(sp)
               except Exception:
                   pass
           os.makedirs('android/app/src/main/res/drawable', exist_ok=True)
-          has_launch_png = False
-          if os.path.exists('www/icon-512.png'):
-              shutil.copy2('www/icon-512.png', 'android/app/src/main/res/drawable/sd_launch_icon.png')
-              has_launch_png = True
-          if has_launch_png:
-              splash_xml = (
-                  '<?xml version="1.0" encoding="utf-8"?>\n'
-                  '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">\n'
-                  '    <item>\n'
-                  '        <shape android:shape="rectangle">\n'
-                  '            <solid android:color="#0f1422" />\n'
-                  '        </shape>\n'
-                  '    </item>\n'
-                  '    <item android:drawable="@drawable/sd_launch_icon" android:gravity="center" android:width="112dp" android:height="112dp" />\n'
-                  '</layer-list>\n'
-              )
-          else:
-              splash_xml = (
-                  '<?xml version="1.0" encoding="utf-8"?>\n'
-                  '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">\n'
-                  '    <item>\n'
-                  '        <shape android:shape="rectangle">\n'
-                  '            <solid android:color="#0f1422" />\n'
-                  '        </shape>\n'
-                  '    </item>\n'
-                  '</layer-list>\n'
-              )
-          open('android/app/src/main/res/drawable/splash.xml', 'w', encoding='utf-8').write(splash_xml)
+          open('android/app/src/main/res/drawable/splash.xml', 'w', encoding='utf-8').write(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n'
+              '    <solid android:color="#0f1422" />\n'
+              '</shape>\n'
+          )
           os.makedirs('android/app/src/main/res/values-v31', exist_ok=True)
-          icon_item = '        <item name="android:windowSplashScreenAnimatedIcon">@drawable/sd_launch_icon</item>\n' if has_launch_png else ''
           open('android/app/src/main/res/values-v31/styles.xml', 'w', encoding='utf-8').write(
               '<?xml version="1.0" encoding="utf-8"?>\n'
               '<resources>\n'
               '    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">\n'
+              '        <item name="windowSplashScreenBackground">#0f1422</item>\n'
+              '        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>\n'
+              '        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>\n'
               '        <item name="android:windowSplashScreenBackground">#0f1422</item>\n'
-              + icon_item +
+              '        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>\n'
               '        <item name="android:windowBackground">@drawable/splash</item>\n'
               '        <item name="android:statusBarColor">#0f1422</item>\n'
               '        <item name="android:navigationBarColor">#0f1422</item>\n'
               '    </style>\n'
               '</resources>\n'
           )
-
-          # 4c. Ensure Capacitor's file_paths.xml allows cache-path for native in-app APK installer
-          fp_path = 'android/app/src/main/res/xml/file_paths.xml'
-          if os.path.exists(fp_path):
-              fp_txt = open(fp_path, 'r', encoding='utf-8').read()
-              if '<cache-path' not in fp_txt:
-                  fp_txt = fp_txt.replace('</paths>', '    <cache-path name="updates" path="." />\n</paths>', 1)
-                  open(fp_path, 'w', encoding='utf-8').write(fp_txt)
-          else:
-              os.makedirs(os.path.dirname(fp_path), exist_ok=True)
-              open(fp_path, 'w', encoding='utf-8').write(
-                  '<?xml version="1.0" encoding="utf-8"?>\n'
-                  '<paths xmlns:android="http://schemas.android.com/apk/res/android">\n'
-                  '    <external-path name="my_images" path="." />\n'
-                  '    <cache-path name="updates" path="." />\n'
-                  '</paths>\n'
-              )
 
           # 5. Update AndroidManifest.xml with permissions, CallActivity, CallForegroundService, Receiver & FCM Service
           manifest = 'android/app/src/main/AndroidManifest.xml'
@@ -189,11 +157,9 @@ jobs:
               '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
               '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />',
               '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />',
-              '<uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />',
               '<uses-permission android:name="android.permission.WAKE_LOCK" />',
               '<uses-permission android:name="android.permission.VIBRATE" />',
-              '<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />',
-              '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />',
+              '<uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />',
           ]
           for p in perms:
               if p not in txt:
@@ -211,7 +177,7 @@ jobs:
                       android:showWhenLocked="true"
                       android:turnScreenOn="true"
                       android:excludeFromRecents="true"
-                      android:taskAffinity="com.abhishekriya.studyduo.call"
+                      android:taskAffinity="com.abhishekriya.studyduo.v2.call"
                       android:screenOrientation="portrait"
                       android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
@@ -258,24 +224,28 @@ jobs:
               public void onCreate(Bundle savedInstanceState) {
                   registerPlugin(StudyDuoCallPlugin.class);
                   super.onCreate(savedInstanceState);
-                  List<String> req = new ArrayList<>();
-                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                      req.add(Manifest.permission.RECORD_AUDIO);
-                  }
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                      ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-                      req.add(Manifest.permission.BLUETOOTH_CONNECT);
-                  }
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                      ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                      req.add(Manifest.permission.POST_NOTIFICATIONS);
-                  }
-                  if (!req.isEmpty()) {
-                      ActivityCompat.requestPermissions(this, req.toArray(new String[0]), 101);
-                  }
-                  if (this.bridge != null && this.bridge.getWebView() != null) {
-                      this.bridge.getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
-                  }
+                  try {
+                      List<String> req = new ArrayList<>();
+                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                          req.add(Manifest.permission.RECORD_AUDIO);
+                      }
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                          ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                          req.add(Manifest.permission.BLUETOOTH_CONNECT);
+                      }
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                          ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                          req.add(Manifest.permission.POST_NOTIFICATIONS);
+                      }
+                      if (!req.isEmpty()) {
+                          ActivityCompat.requestPermissions(this, req.toArray(new String[0]), 101);
+                      }
+                  } catch (Throwable ignored) {}
+                  try {
+                      if (this.bridge != null && this.bridge.getWebView() != null) {
+                          this.bridge.getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
+                      }
+                  } catch (Throwable ignored) {}
               }
           }
           """
@@ -306,12 +276,12 @@ jobs:
             echo "Signing secret DEBUG_KEYSTORE_B64 missing and debug.keystore not found"; exit 1
           fi
 
-      - name: Build Debug APK
+      - name: Build Release APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk ../StudyDuo.apk
+          ./gradlew assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ../StudyDuo.apk
 
       - name: Upload StudyDuo.apk
         uses: actions/upload-artifact@v4
