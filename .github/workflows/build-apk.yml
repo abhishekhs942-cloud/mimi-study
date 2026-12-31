@@ -2,8 +2,12 @@ name: Build StudyDuo Standalone APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, test-v2 ]
   workflow_dispatch:
+    inputs:
+      publish:
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -290,9 +294,11 @@ jobs:
           path: StudyDuo.apk
 
       - name: Publish GitHub Release
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "v${{ github.run_number }}" StudyDuo.apk \
             --title "StudyDuo v${{ github.run_number }}" \
             --notes "StudyDuo Update — 6 Income Tax Lectures, Roblox Launch Screen, Realistic Always-On Mimi Cat, One-Code Iloveyou Partner Activity Tracker, and Louder Outgoing Ring."
+          
