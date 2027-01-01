@@ -1,0 +1,11 @@
+{
+  "version": 20270113,
+  "mandatory": true,
+  "releasedAt": "2027-01-01T18:30:00+05:30",
+  "files": [
+    "index.html",
+    "sd-v2.js",
+    "sd-v2.css"
+  ],
+  "notes": "v20270113: fixes the update popup repeating and updates not staying installed. Includes the Smart Detector upgrade: line-start question splitter, direct subject-chapter scoring, adaptive multi-subject splitting, Practice vs PYQ precedence, calibrated Check This flags."
+}
