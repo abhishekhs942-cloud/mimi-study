@@ -1,11 +1,11 @@
 {
-  "version": 20270113,
+  "version": 20270114,
   "mandatory": true,
-  "releasedAt": "2027-01-01T18:30:00+05:30",
+  "releasedAt": "2027-01-01T20:35:00+05:30",
   "files": [
     "index.html",
     "sd-v2.js",
     "sd-v2.css"
   ],
-  "notes": "v20270113: fixes the update popup repeating and updates not staying installed. Includes the Smart Detector upgrade: line-start question splitter, direct subject-chapter scoring, adaptive multi-subject splitting, Practice vs PYQ precedence, calibrated Check This flags."
+  "notes": "v20270114: Fixed black player loading & retry fallback, fixed half-black/half-white landscape fullscreen, fixed MutationObserver lag loops, added Abhishek-only Delete button on added SSC/B.Com lectures."
 }

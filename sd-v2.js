@@ -446,7 +446,8 @@
     dockEl.id = 'sd2VideoDock';
     dockEl.innerHTML =
       '<div id="sd2PlayerWrap">' +
-      '  <iframe id="sd2PlayerFrame" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>' +
+      '  <iframe id="sd2PlayerFrame" allow="autoplay; encrypted-media; fullscreen; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>' +
+      '  <div id="sd2PlayerLoading"><span id="sd2PlayerLoadMsg">Loading video...</span><div id="sd2PlayerLoadBtns" class="sd2-load-actions" style="display:none;"><button type="button" id="sd2RetryPlayerBtn">↻ Retry</button><a id="sd2LoadExtLink" href="#" target="_blank" rel="noopener" data-sd2-bypass="1">Open in YouTube ↗</a></div></div>' +
       '  <button type="button" id="sd2FsExitBtn" aria-label="Exit Fullscreen" style="top:8px;left:50%;right:auto;bottom:auto;transform:translateX(-50%);">✕ Exit</button>' +
       '</div>' +
       '<div id="sd2PlayerErr">' +
@@ -488,6 +489,18 @@
     fullBtnEl.addEventListener('click', toggleFullscreen);
     const fsExitBtn = document.getElementById('sd2FsExitBtn');
     if (fsExitBtn) fsExitBtn.addEventListener('click', exitFullscreen);
+    const retryPBtn = document.getElementById('sd2RetryPlayerBtn');
+    if (retryPBtn) retryPBtn.addEventListener('click', function () {
+      if (!activeMedia || !frameEl) return;
+      const q = activeMedia.v ? ('v=' + encodeURIComponent(activeMedia.v)) : ('list=' + encodeURIComponent(activeMedia.list));
+      showPlayerLoading(activeMedia.href);
+      frameEl.src = WORKER_ORIGIN + '/player?' + q + '&r=' + Date.now();
+    });
+    if (frameEl) frameEl.addEventListener('load', function () {
+      if (frameEl.src && frameEl.src !== 'about:blank') {
+        setTimeout(hidePlayerLoading, 600);
+      }
+    });
     document.getElementById('sd2HideBtn').addEventListener('click', hidePlayer);
     document.getElementById('sd2CloseBtn').addEventListener('click', closePlayer);
     document.getElementById('sd2ShowBtn').addEventListener('click', showHiddenPlayer);
@@ -505,6 +518,7 @@
 
   function applyTick(m) {
     if (!m || !m.vid || !activeMedia) return;
+    hidePlayerLoading();
     const store = loadWatchStore();
     const today = istDateStr(0);
     const rec = getWatchRec(store, today, m.vid, activeMedia.title);
@@ -522,6 +536,29 @@
   }
   window.__sd2ApplyTick = applyTick;
 
+  let playerLoadTimer = null;
+  function showPlayerLoading(href) {
+    const ov = document.getElementById('sd2PlayerLoading');
+    const msg = document.getElementById('sd2PlayerLoadMsg');
+    const btns = document.getElementById('sd2PlayerLoadBtns');
+    const ext = document.getElementById('sd2LoadExtLink');
+    if (playerLoadTimer) { clearTimeout(playerLoadTimer); playerLoadTimer = null; }
+    if (!ov) return;
+    if (msg) msg.textContent = 'Loading video...';
+    if (btns) btns.style.display = 'none';
+    if (ext && href) ext.href = href;
+    ov.classList.add('sd2-show');
+    playerLoadTimer = setTimeout(function () {
+      if (msg) msg.textContent = 'Taking longer than usual...';
+      if (btns) btns.style.display = 'flex';
+    }, 8000);
+  }
+  function hidePlayerLoading() {
+    if (playerLoadTimer) { clearTimeout(playerLoadTimer); playerLoadTimer = null; }
+    const ov = document.getElementById('sd2PlayerLoading');
+    if (ov) ov.classList.remove('sd2-show');
+  }
+
   function openPlayer(parsed, title) {
     ensurePlayerDom();
     activeMedia = {
@@ -538,6 +575,7 @@
       window.__sd2OpenPreviewPlayer(activeMedia);
     } else {
       const q = parsed.v ? ('v=' + encodeURIComponent(parsed.v)) : ('list=' + encodeURIComponent(parsed.list));
+      showPlayerLoading(activeMedia.href);
       frameEl.src = WORKER_ORIGIN + '/player?' + q;
     }
 
@@ -592,10 +630,12 @@
     if (!dockEl) return;
     if (!isFullscreen) {
       dockEl.classList.remove('sd2-landscape-rot');
-      document.body.classList.remove('sd2-fs-active');
+      document.documentElement.classList.remove('sd2-fs-active');
+    document.body.classList.remove('sd2-fs-active');
       clearFullscreenInlineStyles();
       return;
     }
+    document.documentElement.classList.add('sd2-fs-active');
     document.body.classList.add('sd2-fs-active');
     if (hasNativeLandscape()) {
       dockEl.classList.remove('sd2-landscape-rot');
@@ -635,6 +675,7 @@
     if (!isFullscreen && !document.fullscreenElement && !document.webkitFullscreenElement) return;
     isFullscreen = false;
     nativeFsEntered = false;
+    document.documentElement.classList.remove('sd2-fs-active');
     document.body.classList.remove('sd2-fs-active');
     if (dockEl) {
       dockEl.classList.remove('sd2-fullscreen');
@@ -672,6 +713,7 @@
     dockEl.classList.add('sd2-fullscreen');
     dockEl.classList.remove('sd2-landscape-rot');
     clearFullscreenInlineStyles();
+    document.documentElement.classList.add('sd2-fs-active');
     document.body.classList.add('sd2-fs-active');
     if (fullBtnEl) fullBtnEl.textContent = '⤢ Exit';
     // On native APK, rotate hardware screen to landscape and request fullscreen on the player iframe
@@ -680,6 +722,16 @@
       nativeFsEntered = true;
       try {
         window.StudyDuoNative.setLandscape(true);
+        setTimeout(function () {
+          if (dockEl && isFullscreen) {
+            dockEl.classList.remove('sd2-landscape-rot');
+            clearFullscreenInlineStyles();
+            dockEl.style.setProperty('inset', '0', 'important');
+            dockEl.style.setProperty('width', '100%', 'important');
+            dockEl.style.setProperty('height', '100%', 'important');
+          }
+          try { window.dispatchEvent(new Event('resize')); } catch (_) {}
+        }, 120);
         const target = frameEl || dockEl;
         if (target && target.requestFullscreen) {
           target.requestFullscreen().catch(function () { nativeFsEntered = false; });
@@ -746,7 +798,8 @@
           dockEl.classList.add('sd2-fullscreen');
           dockEl.classList.remove('sd2-landscape-rot');
           clearFullscreenInlineStyles();
-          document.body.classList.add('sd2-fs-active');
+          document.documentElement.classList.add('sd2-fs-active');
+    document.body.classList.add('sd2-fs-active');
         }
       }, 150);
     } else if (isFullscreen && nativeFsEntered) {
@@ -797,7 +850,7 @@
     isDockOpen = false;
     isDockHidden = false;
     activeMedia = null;
-    if (frameEl) frameEl.src = 'about:blank';
+    hidePlayerLoading(); if (frameEl) frameEl.src = 'about:blank';
     if (dockEl) dockEl.classList.remove('sd2-open');
     if (hiddenStripEl) hiddenStripEl.classList.remove('sd2-show');
     document.body.classList.remove('sd2-dock-open');
@@ -3514,7 +3567,12 @@
 
       const grid = document.getElementById('bcomVideoGrid');
       if (grid && typeof MutationObserver === 'function') {
-        const gmo = new MutationObserver(function () { setTimeout(applyBcomSubjectFilter, 20); });
+        let gmoT = null;
+        const gmo = new MutationObserver(function () {
+          if (injectingNative) return;
+          if (gmoT) clearTimeout(gmoT);
+          gmoT = setTimeout(applyBcomSubjectFilter, 250);
+        });
         gmo.observe(grid, { childList: true });
       }
       loadPracticeData();
@@ -3845,11 +3903,33 @@
     } catch (_) {}
   }
 
+  const LECTURE_DELETED_KEY = 'sd2_lectures_deleted_v1';
+  function loadDeletedLectureIds() {
+    try { return JSON.parse(localStorage.getItem(LECTURE_DELETED_KEY) || '[]'); } catch (_) { return []; }
+  }
+  function saveDeletedLectureIds(ids) {
+    try { localStorage.setItem(LECTURE_DELETED_KEY, JSON.stringify(Array.from(new Set(ids)).slice(-300))); } catch (_) {}
+  }
+  function deleteAddedContentItem(itemId, title) {
+    if (!isAbhishek() || !itemId) return;
+    if (!window.confirm('Delete "' + (title || 'this lecture') + '" from StudyDuo?')) return;
+    const local = loadLocalContent().filter(function (x) { return x.id !== itemId; });
+    saveLocalContent(local);
+    serverContentItems = (serverContentItems || []).filter(function (x) { return x.id !== itemId; });
+    const del = loadDeletedLectureIds();
+    del.push(itemId);
+    saveDeletedLectureIds(del);
+    try { queueUpload('/v2/content/delete', { id: itemId, deletedBy: 'Abhishek', deletedAtMs: Date.now() }); } catch (_) {}
+    renderAddedLecturesIntoDom();
+  }
+
   function getAllAddedContent() {
+    const deletedSet = new Set(loadDeletedLectureIds());
     const merged = [];
     const seen = new Set();
     [].concat(serverContentItems || [], loadLocalContent() || []).forEach(function (it) {
       if (!it || !it.title) return;
+      if (it.id && deletedSet.has(it.id)) return;
       const key = it.id || (it.area + '|' + it.track + '|' + it.subject + '|' + it.title.toLowerCase());
       if (seen.has(key)) return;
       seen.add(key);
@@ -3902,8 +3982,11 @@
       '  <div class="font-game text-sm font-bold truncate text-white">' + escapeHtml(item.title) + '</div>' +
       '</div>' +
       '<div class="flex items-center gap-1.5 shrink-0">' +
+      ((isAbhishek() && item.id) ? ('<button type="button" class="sd2-del-btn" data-sd2-lec-del="' + escapeHtml(item.id) + '" title="Delete lecture">🗑️</button>') : '') +
       '  <a href="' + escapeHtml(item.url) + '" target="_blank" rel="noopener noreferrer" class="rbx-btn rbx-btn-blue w-9 h-9 text-xs shrink-0 flex items-center justify-center" title="' + escapeHtml(item.title) + '">▶</a>' +
       '</div>';
+    const dBtn = div.querySelector('[data-sd2-lec-del]');
+    if (dBtn) dBtn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); deleteAddedContentItem(item.id, item.title); });
     return div;
   }
 
@@ -3924,7 +4007,12 @@
       '  </div>' +
       '  <div class="font-game text-xs sm:text-sm font-bold truncate text-white">' + escapeHtml(item.title) + '</div>' +
       '</div>' +
-      '<a href="' + escapeHtml(item.url) + '" target="_blank" rel="noopener noreferrer" class="rbx-btn rbx-btn-blue w-9 h-9 text-xs shrink-0 flex items-center justify-center" title="' + escapeHtml(item.title) + '">▶</a>';
+      '<div class="flex items-center gap-1.5 shrink-0">' +
+      ((isAbhishek() && item.id) ? ('<button type="button" class="sd2-del-btn" data-sd2-lec-del="' + escapeHtml(item.id) + '" title="Delete lecture">🗑️</button>') : '') +
+      '  <a href="' + escapeHtml(item.url) + '" target="_blank" rel="noopener noreferrer" class="rbx-btn rbx-btn-blue w-9 h-9 text-xs shrink-0 flex items-center justify-center" title="' + escapeHtml(item.title) + '">▶</a>' +
+      '</div>';
+    const dBtn = div.querySelector('[data-sd2-lec-del]');
+    if (dBtn) dBtn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); deleteAddedContentItem(item.id, item.title); });
     return div;
   }
 
@@ -4475,8 +4563,11 @@
     ['sscList', 'bcomVideoGrid'].forEach(function (id) {
       const el = document.getElementById(id);
       if (!el) return;
+      let lmoT = null;
       new MutationObserver(function () {
-        if (!injectingNative) setTimeout(renderAddedLecturesIntoDom, 25);
+        if (injectingNative) return;
+        if (lmoT) clearTimeout(lmoT);
+        lmoT = setTimeout(renderAddedLecturesIntoDom, 250);
       }).observe(el, { childList: true });
     });
   }
@@ -5406,10 +5497,10 @@
     migrateOldPhoneItems().catch(function () {}).then(flushOutbox);
     setInterval(flushOutbox, 60000);
     window.addEventListener('online', flushOutbox);
-    setInterval(loadServerContent, 60000);
-    setInterval(loadPracticeData, 60000);
-    setInterval(fetchSharedSummary, 60000);
-    setInterval(refreshWatchBadges, 15000);
+    setInterval(function () { if (!isFullscreen && !document.hidden) loadServerContent(); }, 60000);
+    setInterval(function () { if (!isFullscreen && !document.hidden) loadPracticeData(); }, 60000);
+    setInterval(function () { if (!isFullscreen && !document.hidden) fetchSharedSummary(); }, 60000);
+    setInterval(function () { if (!isFullscreen && !document.hidden) refreshWatchBadges(); }, 25000);
 
     window.addEventListener('online', function () {
       flushAllSync();
