@@ -1,0 +1,901 @@
+/* StudyDuo v2 — Phases 1–4 Styles (Landscape Fullscreen Video + One-Page Lobby + Resume Popup + SSC/B.Com Practice Papers) */
+
+:root {
+  --sd-vid-h: 0px;
+}
+
+/* ==================== PHASE 1: SPLIT + LANDSCAPE FULLSCREEN YOUTUBE PLAYER ==================== */
+#sd2VideoDock {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 65;
+  background: #0a0f1c;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+  display: none;
+  flex-direction: column;
+}
+
+#sd2VideoDock.sd2-open {
+  display: flex;
+}
+
+body.sd2-fs-active {
+  overflow: hidden !important;
+}
+
+body.sd2-fs-active .nav-dock,
+body.sd2-fs-active nav.nav-dock {
+  display: none !important;
+}
+
+#sd2VideoDock.sd2-fullscreen {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100vw;
+  height: 100vh;
+  z-index: 99999 !important;
+  border-bottom: 0 !important;
+  background: #000 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+/* Hide bottom dock bar in fullscreen so video fills 100% edge-to-edge */
+#sd2VideoDock.sd2-fullscreen #sd2PlayerBar {
+  display: none !important;
+}
+
+#sd2FsExitBtn {
+  display: none;
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  right: auto;
+  bottom: auto;
+  transform: translateX(-50%);
+  z-index: 10;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+
+#sd2VideoDock.sd2-fullscreen #sd2FsExitBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* True edge-to-edge 90deg landscape rotation when Android WebView stays portrait-locked */
+#sd2VideoDock.sd2-fullscreen.sd2-landscape-rot {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: auto !important;
+  bottom: auto !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  transform-origin: 0 0 !important;
+  z-index: 99999 !important;
+  background: #000 !important;
+}
+
+#sd2PlayerWrap {
+  width: 100%;
+  height: max(200px, 56.25vw);
+  min-height: 200px;
+  min-width: 200px;
+  max-height: 44vh;
+  background: #000;
+  position: relative;
+  overflow: hidden;
+}
+
+#sd2VideoDock.sd2-fullscreen #sd2PlayerWrap {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-height: none !important;
+}
+
+#sd2PlayerFrame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: #000;
+}
+
+#sd2PlayerBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  background: #131a2c;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+#sd2PlayerMeta {
+  min-width: 0;
+  flex: 1;
+}
+
+#sd2PlayerTitle {
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11.5px;
+}
+
+#sd2PlayerStats {
+  font-size: 10.5px;
+  color: #6ee7b7;
+  font-weight: 600;
+  margin-top: 1px;
+}
+
+#sd2PlayerActions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.sd2-pbtn {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #1e293b;
+  color: #f1f5f9;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 9px;
+  border-radius: 9px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sd2-pbtn-full {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: rgba(96, 165, 250, 0.45);
+  color: #bfdbfe;
+}
+
+.sd2-pbtn-close {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #fecaca;
+}
+
+#sd2PlayerErr {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: rgba(245, 158, 11, 0.14);
+  border-top: 1px solid rgba(245, 158, 11, 0.35);
+  color: #fde68a;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+#sd2PlayerErr.sd2-show {
+  display: flex;
+}
+
+#sd2PlayerExtLink {
+  background: #dc2626;
+  color: #fff;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 11px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+#sd2HiddenStrip {
+  display: none;
+  position: fixed;
+  bottom: 72px;
+  left: 12px;
+  right: 12px;
+  z-index: 55;
+  background: #192136;
+  border: 1px solid rgba(96, 165, 250, 0.4);
+  border-radius: 14px;
+  padding: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  color: #e2e8f0;
+  font-size: 11.5px;
+}
+
+#sd2HiddenStrip.sd2-show {
+  display: flex;
+}
+
+body.sd2-dock-open #appShell { padding-top: var(--sd-vid-h) !important; }
+body.sd2-dock-open #appShell > header.sticky,
+body.sd2-dock-open header.sticky { top: var(--sd-vid-h) !important; }
+body.sd2-dock-open #pdfViewerModal { top: var(--sd-vid-h) !important; height: calc(100vh - var(--sd-vid-h)) !important; }
+body.sd2-dock-open #pdfExitFsBtn { top: calc(var(--sd-vid-h) + 12px) !important; }
+body.sd2-dock-open #incomingCallModal,
+body.sd2-dock-open #voiceCallOverlay,
+body.sd2-dock-open #tipModal,
+body.sd2-dock-open #syncModal,
+body.sd2-dock-open #sdCompulsoryUpdateModal { top: var(--sd-vid-h) !important; }
+
+/* ==================== PHASE 2: LECTURE WATCH PROGRESS BADGE ==================== */
+.sd2-watch-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  color: #6ee7b7;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.sd2-watch-track {
+  flex: 1;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.sd2-watch-fill {
+  height: 100%;
+  background: #10b981;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+/* ==================== ONE-PAGE COMPACT PRACTICAL LOBBY ==================== */
+#view-lobby.sd2-clean-lobby > *:not(#sd2LobbyRoot) {
+  display: none !important;
+}
+
+#sd2LobbyRoot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sd2-card {
+  background: var(--bg-panel, #192136);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  padding: 11px;
+  color: #f1f5f9;
+}
+
+.sd2-duo-grid {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.sd2-person-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 0;
+}
+
+.sd2-photo-wrap {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  margin-bottom: 5px;
+}
+
+.sd2-photo-img {
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  object-fit: cover;
+  display: block;
+  background: #0f1422;
+}
+
+.sd2-photo-boy { border: 2px solid #3b82f6; box-shadow: 0 0 12px rgba(59, 130, 246, 0.35); }
+.sd2-photo-girl { border: 2px solid #ec4899; box-shadow: 0 0 12px rgba(236, 72, 153, 0.35); }
+
+.sd2-photo-dot {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 2px solid #192136;
+}
+
+.sd2-photo-dot.sd2-on { background: #10b981; box-shadow: 0 0 8px rgba(16, 185, 129, 0.85); }
+.sd2-photo-dot.sd2-off { background: #64748b; }
+
+.sd2-person-name { font-size: 12.5px; font-weight: 800; color: #fff; line-height: 1.15; }
+.sd2-person-stat { font-size: 11px; font-weight: 800; margin-top: 2px; }
+.sd2-person-sub {
+  font-size: 9.5px; color: #94a3b8; margin-top: 1px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 115px;
+}
+
+.sd2-duo-center { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+
+.sd2-linked-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 9px; border-radius: 999px;
+  background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #6ee7b7; font-size: 10px; font-weight: 800; white-space: nowrap;
+}
+
+.sd2-unlinked-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 9px; border-radius: 999px;
+  background: rgba(236, 72, 153, 0.16); border: 1px solid rgba(236, 72, 153, 0.4);
+  color: #fbcfe8; font-size: 10px; font-weight: 800; white-space: nowrap;
+}
+
+.sd2-link-slot {
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 10px; padding-top: 9px; border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sd2-link-input {
+  flex: 1; min-width: 0; background: #0f1422;
+  border: 1px solid rgba(236, 72, 153, 0.35); border-radius: 10px;
+  padding: 6px 10px; color: #fff; font-size: 11.5px; font-weight: 600; outline: none;
+}
+
+.sd2-link-btn {
+  padding: 6px 12px; border-radius: 10px; border: 0;
+  background: linear-gradient(135deg, #ec4899, #be185d);
+  color: #fff; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap;
+}
+
+.sd2-link-err { font-size: 10px; color: #fca5a5; margin-top: 4px; text-align: center; }
+
+/* Clean 2-Item Handy Strip: Resume Today's Lectures Popup + Call (NO Focus button, NO duplicate tabs) */
+.sd2-handy-strip {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.sd2-resume-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(236, 72, 153, 0.22), rgba(33, 43, 69, 0.95));
+  border: 1px solid rgba(236, 72, 153, 0.42);
+  color: #fff;
+  cursor: pointer;
+  text-align: left;
+  min-width: 0;
+}
+
+.sd2-resume-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: #ec4899;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.sd2-call-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 16px;
+  border-radius: 16px;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(16, 185, 129, 0.42);
+  color: #a7f3d0;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.sd2-act-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.sd2-act-title { font-size: 12px; font-weight: 800; color: #fff; }
+.sd2-act-badge {
+  font-size: 9.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+  background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.sd2-act-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 8px; }
+.sd2-act-tab {
+  padding: 6px 4px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(15, 20, 34, 0.72); color: #94a3b8; font-size: 10.5px; font-weight: 700;
+  cursor: pointer; text-align: center;
+}
+.sd2-act-tab.sd2-active { background: rgba(59, 130, 246, 0.24); border-color: rgba(96, 165, 250, 0.45); color: #fff; }
+
+.sd2-feed-scroll { max-height: 235px; overflow-y: auto; padding-right: 2px; }
+.sd2-act-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 7px 9px; border-radius: 11px; background: rgba(15, 20, 34, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.07); font-size: 11px; margin-bottom: 5px;
+}
+.sd2-act-note { font-size: 9.5px; color: #64748b; margin-top: 5px; line-height: 1.35; }
+
+/* ==================== MODALS (RESUME TODAY'S LECTURES + ADD PRACTICE PAPER) ==================== */
+.sd2-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(7, 11, 20, 0.82);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+.sd2-modal-backdrop.sd2-show {
+  display: flex;
+}
+
+.sd2-modal-box {
+  width: 100%;
+  max-width: 420px;
+  max-height: 82vh;
+  overflow-y: auto;
+  background: #131a2c;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 20px;
+  padding: 15px;
+  color: #f1f5f9;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+}
+
+.sd2-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.sd2-field-label {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #94a3b8;
+  margin: 8px 0 4px;
+}
+
+.sd2-input, .sd2-select {
+  width: 100%;
+  background: #0f1422;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 11px;
+  padding: 8px 10px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  outline: none;
+}
+
+.sd2-add-btn {
+  padding: 7px 11px;
+  border-radius: 11px;
+  border: 0;
+  background: linear-gradient(135deg, #ec4899, #be185d);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* ==================== PHASE 4: B.COM & SSC PRACTICE PAPERS ==================== */
+#sd2BcomSubjectBar, #sd2SscPracticeBar {
+  background: #192136;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 10px;
+  margin-bottom: 8px;
+}
+
+.sd2-sub-pills { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.sd2-sub-pill {
+  padding: 6px 11px; border-radius: 11px; border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(15, 20, 34, 0.75); color: #cbd5e1; font-size: 11px; font-weight: 700;
+  white-space: nowrap; cursor: pointer;
+}
+.sd2-sub-pill.sd2-active { background: #ec4899; border-color: #f472b6; color: #fff; }
+
+.sd2-bcom-empty {
+  padding: 14px 10px; text-align: center; border-radius: 12px;
+  background: rgba(15, 20, 34, 0.65); border: 1px dashed rgba(255, 255, 255, 0.15);
+  color: #94a3b8; font-size: 11px;
+}
+
+#bcom-panel-practice { margin-top: 8px; }
+
+.sd2-prac-card {
+  background: #212b45;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 11px 12px;
+  margin-bottom: 8px;
+}
+
+.sd2-prac-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 4px;
+}
+
+.sd2-prac-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(139, 92, 246, 0.2);
+  color: #ddd6fe;
+  border: 1px solid rgba(139, 92, 246, 0.35);
+}
+
+.sd2-prac-tag-yr {
+  background: rgba(59, 130, 246, 0.2);
+  color: #bfdbfe;
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+.sd2-prac-tag-sol {
+  background: rgba(16, 185, 129, 0.2);
+  color: #a7f3d0;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.sd2-prac-btns { display: flex; gap: 8px; margin-top: 8px; }
+.sd2-prac-btn {
+  flex: 1; text-align: center; padding: 7px 10px; border-radius: 10px;
+  font-size: 11px; font-weight: 700; text-decoration: none; border: 0; cursor: pointer; color: #fff;
+}
+.sd2-prac-paper { background: #2563eb; }
+.sd2-prac-sol { background: #7c3aed; }
+
+.sd2-syl-notice {
+  margin-bottom: 10px; padding: 10px 12px; border-radius: 14px;
+  background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.3);
+  color: #bfdbfe; font-size: 11px; line-height: 1.45;
+}
+
+/* ==================== EXAM PREP PROGRESS BARS (SSC & B.COM FROM WATCHED LECTURES) ==================== */
+.sd2-prep-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.sd2-prep-box {
+  background: rgba(15, 20, 34, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 13px;
+  padding: 8px 9px;
+}
+
+.sd2-prep-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #fff;
+  margin-bottom: 6px;
+}
+
+.sd2-prep-row {
+  margin-bottom: 5px;
+}
+.sd2-prep-row:last-child {
+  margin-bottom: 0;
+}
+
+.sd2-prep-lbl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 9.5px;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+
+.sd2-prep-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.sd2-prep-fill-boy {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2563eb, #60a5fa);
+  transition: width 0.3s ease;
+}
+
+.sd2-prep-fill-girl {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #db2777, #f472b6);
+  transition: width 0.3s ease;
+}
+
+/* ==================== DRIVE-STYLE LIBRARY SCREEN ==================== */
+#view-files.sd2-library-host > *:not(#sd2LibraryRoot) {
+  display: none !important;
+}
+
+#sd2LibraryRoot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sd2-lib-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sd2-lib-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sd2-lib-back {
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sd2-lib-back:active {
+  transform: scale(0.97);
+}
+
+.sd2-lib-ro {
+  font-size: 10px;
+  font-weight: 800;
+  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 4px 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.sd2-lib-crumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.sd2-lib-crumb {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+  border-radius: 8px;
+  padding: 2px 8px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sd2-lib-crumb.sd2-active {
+  background: rgba(236, 72, 153, 0.22);
+  border-color: rgba(236, 72, 153, 0.45);
+  color: #fbcfe8;
+  cursor: default;
+}
+
+.sd2-lib-sep {
+  color: #64748b;
+  font-weight: 800;
+}
+
+.sd2-lib-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 640px) {
+  .sd2-lib-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.sd2-lib-folder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 13px;
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+.sd2-lib-folder:hover {
+  border-color: rgba(236, 72, 153, 0.45);
+}
+
+.sd2-lib-folder:active {
+  transform: scale(0.985);
+}
+
+.sd2-lib-ficon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  flex-shrink: 0;
+}
+
+.sd2-lib-finfo {
+  min-width: 0;
+  flex: 1;
+}
+
+.sd2-lib-fname {
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sd2-lib-fsub {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #94a3b8;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sd2-lib-cnt {
+  font-size: 10px;
+  font-weight: 800;
+  color: #e2e8f0;
+  background: rgba(99, 102, 241, 0.22);
+  border: 1px solid rgba(129, 140, 248, 0.35);
+  padding: 3px 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.sd2-lib-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sd2-lib-file {
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sd2-lib-fmeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.sd2-lib-ftitle {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #fff;
+  line-height: 1.3;
+}
+
+.sd2-lib-empty {
+  padding: 24px 16px;
+  text-align: center;
+}
+
+/* ==================== SYNC MODAL SUPPRESSION & MOBILE OVERFLOW FIX ==================== */
+#syncModal,
+#openSyncModalBtn {
+  display: none !important;
+}
+
+#sd2SscPracticeBar {
+  overflow: hidden;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+#sd2SscPracticeBar > div:first-child,
+#sd2BcomHeadRow {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  max-width: 100% !important;
+}
+
+#sd2SscPracticeBar .sd2-add-btn,
+#sd2BcomHeadRow .sd2-add-btn {
+  padding: 5px 9px !important;
+  font-size: 10.5px !important;
+  white-space: nowrap;
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+#sd2SscPracticeBar .sd2-sub-pills,
+#sd2BcomSubjectBar .sd2-sub-pills {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 5px !important;
+  overflow-x: visible !important;
+}
