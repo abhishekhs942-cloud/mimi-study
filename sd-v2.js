@@ -112,6 +112,8 @@
   const LEGACY_KEY = 'sd_ar_2026_9f4c8e2b7a1d603e5c9b4a2f8d1e7c3a';
   const STORE_KEY = 'studyduo_couple_world_v2';
   const WATCH_STORE_KEY = 'sd2_watch_v1';
+  const PLAYLIST_STORE_KEY = 'sd2_playlist_v1';
+  const DELETED_TOMBSTONE = '__SD2_DELETED__';
   const QUEUE_STORE_KEY = 'sd2_queue_v1';
   const LINK_STORE_KEY = 'sd2_couple_linked_v1';
   const LAST_LEC_KEY = 'sd2_last_lecture_v1';
@@ -250,21 +252,41 @@
       .replace(/"/g, '&quot;');
   }
 
-  function apiFetch(path, method, body) {
+  function apiFetch(path, method, body, timeoutMs) {
+    const ac = typeof AbortController === 'function' ? new AbortController() : null;
+    const ms = Number(timeoutMs) > 0 ? Number(timeoutMs) : 12000;
+    const timer = ac ? setTimeout(function () { try { ac.abort(); } catch (_) {} }, ms) : null;
     const opts = {
       method: method || 'GET',
+      cache: 'no-store',
       headers: {
         'X-StudyDuo-User': detectUser(),
         'X-StudyDuo-Key': LEGACY_KEY,
       },
     };
+    if (ac) opts.signal = ac.signal;
     if (body !== undefined) {
       opts.headers['Content-Type'] = 'application/json';
       opts.body = JSON.stringify(body);
     }
-    return fetch(WORKER_ORIGIN + path, opts).then(function (res) {
-      return res.json().catch(function () { return { ok: false }; });
-    });
+    return fetch(WORKER_ORIGIN + path, opts)
+      .then(function (res) {
+        return res.json().then(function (data) {
+          if (!res.ok) return Object.assign({}, (data && typeof data === 'object') ? data : {}, { ok: false, status: res.status });
+          if (data && typeof data === 'object') {
+            if (typeof data.ok === 'undefined') data.ok = true;
+            data.status = res.status;
+            return data;
+          }
+          return { ok: true, status: res.status, data: data };
+        }).catch(function () { return { ok: false, status: res.status }; });
+      })
+      .catch(function (err) {
+        return { ok: false, status: 0, error: String(err && err.message || 'network') };
+      })
+      .finally(function () {
+        if (timer) clearTimeout(timer);
+      });
   }
 
   // ==================== YOUTUBE URL PARSER ====================
@@ -289,12 +311,408 @@
       }
 
       const validV = /^[\w-]{11}$/.test(v) ? v : '';
-      const validList = /^[\w-]{12,64}$/.test(list) ? list : '';
+      const validList = /^[\w-]{10,64}$/.test(list) ? list : '';
       if (!validV && !validList) return null;
       return { v: validV, list: validList, href: href };
     } catch (_) {
       return null;
     }
+  }
+
+
+  function loadPlaylistStore() {
+    try {
+      const raw = localStorage.getItem(PLAYLIST_STORE_KEY);
+      const obj = raw ? JSON.parse(raw) : {};
+      return (obj && typeof obj === 'object') ? obj : {};
+    } catch (_) { return {}; }
+  }
+
+  function savePlaylistStore(store) {
+    try { localStorage.setItem(PLAYLIST_STORE_KEY, JSON.stringify(store)); } catch (_) {}
+  }
+
+  function recordPlaylistProgress(listId, vid, rec, meta) {
+    if (!listId || !vid) return null;
+    const ps = loadPlaylistStore();
+    if (!ps[listId]) ps[listId] = { videos: {}, total: 0, updatedAtMs: Date.now() };
+    const entry = ps[listId];
+    if (!entry.videos || typeof entry.videos !== 'object') entry.videos = {};
+    const prev = entry.videos[vid] || { real: 0, pct: 0, dur: 0, done: false };
+    const nextReal = Math.max(Number(prev.real) || 0, Math.round(Number(rec && rec.real) || 0));
+    const nextPct = Math.max(Number(prev.pct) || 0, Math.round(Number(rec && rec.pct) || 0));
+    const nextDur = Math.max(Number(prev.dur) || 0, Math.round(Number(rec && rec.dur) || 0));
+    entry.videos[vid] = {
+      real: nextReal,
+      pct: nextPct,
+      dur: nextDur,
+      done: nextPct >= 85,
+      lastAtMs: Date.now(),
+    };
+    if (meta && Array.isArray(meta.playlist) && meta.playlist.length > 0) {
+      entry.total = meta.playlist.length;
+    } else if (meta && Number(meta.playlistLen) > 0) {
+      entry.total = Math.max(Number(entry.total) || 0, Number(meta.playlistLen));
+    }
+    entry.updatedAtMs = Date.now();
+    savePlaylistStore(ps);
+    return getPlaylistStats(listId, ps);
+  }
+
+  function getPlaylistStats(listId, storeOpt) {
+    if (!listId) return null;
+    const ps = storeOpt || loadPlaylistStore();
+    const entry = ps[listId];
+    if (!entry) return null;
+    const videosMap = (entry.videos && typeof entry.videos === 'object') ? entry.videos : {};
+    const itemsArr = Array.isArray(entry.items) ? entry.items : [];
+    const allVids = Array.from(new Set(itemsArr.map(function (x) { return x.v; }).concat(Object.keys(videosMap))));
+    if (!allVids.length) return null;
+
+    const ws = loadWatchStore();
+    const watchByVid = {};
+    Object.keys(ws).forEach(function (d) {
+      const dm = ws[d] || {};
+      Object.keys(dm).forEach(function (vid) {
+        const r = dm[vid] || {};
+        if (!watchByVid[vid]) watchByVid[vid] = { real: 0, pct: 0 };
+        watchByVid[vid].real += Number(r.real) || 0;
+        watchByVid[vid].pct = Math.max(watchByVid[vid].pct, Number(r.pct) || 0);
+      });
+    });
+
+    let totalReal = 0;
+    let doneCount = 0;
+    let watchedCount = 0;
+    let sumPct = 0;
+    allVids.forEach(function (v) {
+      const r = videosMap[v] || {};
+      const w = watchByVid[v] || { real: 0, pct: 0 };
+      const real = Math.max(Number(r.real) || 0, w.real);
+      const pct = Math.min(100, Math.max(Number(r.pct) || 0, w.pct));
+      const isDone = (r.manualDone === true) || (r.manualDone !== false && (r.done || pct >= 85));
+      totalReal += real;
+      if (real > 0 || pct > 0 || isDone) watchedCount++;
+      if (isDone) doneCount++;
+      sumPct += isDone ? 100 : pct;
+    });
+    const knownTotal = Math.max(Number(entry.total) || 0, itemsArr.length, allVids.length);
+    const overallPct = knownTotal > 0 ? Math.min(100, Math.round(sumPct / knownTotal)) : 0;
+    return {
+      watched: watchedCount,
+      done: doneCount,
+      total: knownTotal,
+      knownTotal: knownTotal,
+      real: totalReal,
+      pct: overallPct,
+    };
+  }
+
+  function parseYoutubePlaylistXml(xmlText) {
+    if (!xmlText || typeof xmlText !== 'string') return [];
+    const items = [];
+    const seen = new Set();
+    const entryRe = /<entry>([\s\S]*?)<\/entry>/gi;
+    let m;
+    while ((m = entryRe.exec(xmlText)) !== null) {
+      const block = m[1];
+      const vidM = block.match(/<yt:videoId>([A-Za-z0-9_-]{11})<\/yt:videoId>/i);
+      const titleM = block.match(/<title>([\s\S]*?)<\/title>/i);
+      if (vidM && vidM[1] && !seen.has(vidM[1])) {
+        seen.add(vidM[1]);
+        const rawT = titleM ? titleM[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+          .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim()
+          : ('Video #' + (items.length + 1));
+        items.push({ v: vidM[1], title: rawT });
+      }
+    }
+    return items;
+  }
+
+  function fetchPlaylistVideosFromWeb(listId) {
+    const feedUrl = 'https://www.youtube.com/feeds/videos.xml?playlist_id=' + encodeURIComponent(listId);
+    const candidates = [
+      feedUrl,
+      'https://api.allorigins.win/raw?url=' + encodeURIComponent(feedUrl),
+      'https://corsproxy.io/?' + encodeURIComponent(feedUrl),
+    ];
+    let chain = Promise.reject(new Error('start'));
+    candidates.forEach(function (url) {
+      chain = chain.catch(function () {
+        const ac = typeof AbortController === 'function' ? new AbortController() : null;
+        const tid = ac ? setTimeout(function () { try { ac.abort(); } catch (_) {} }, 7500) : null;
+        return fetch(url, ac ? { signal: ac.signal } : undefined)
+          .then(function (r) { if (!r.ok) throw new Error('HTTP'); return r.text(); })
+          .then(function (txt) {
+            const parsed = parseYoutubePlaylistXml(txt);
+            if (!parsed.length) throw new Error('EMPTY');
+            return parsed;
+          })
+          .finally(function () { if (tid) clearTimeout(tid); });
+      });
+    });
+    return chain;
+  }
+
+  let activePlaylistModalState = null;
+
+  function ensurePlaylistModal() {
+    let mod = document.getElementById('sd2PlaylistModal');
+    if (mod) return mod;
+    mod = document.createElement('div');
+    mod.id = 'sd2PlaylistModal';
+    mod.className = 'sd2-modal-backdrop';
+    mod.innerHTML =
+      '<div class="sd2-modal-box" style="max-width:520px;max-height:86vh;display:flex;flex-direction:column;gap:10px;">' +
+      '  <div class="sd2-modal-head" style="margin-bottom:0;">' +
+      '    <div style="min-width:0;flex:1;">' +
+      '      <div id="sd2PlModalTitle" style="font-size:14px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Playlist</div>' +
+      '      <div id="sd2PlModalStats" style="font-size:11px;font-weight:700;color:#93c5fd;margin-top:2px;">Loading videos...</div>' +
+      '    </div>' +
+      '    <button type="button" id="sd2PlCloseBtn" class="sd2-pbtn sd2-pbtn-close">✕</button>' +
+      '  </div>' +
+      '  <div class="sd2-watch-track" style="height:8px;"><div id="sd2PlProgressFill" class="sd2-watch-fill" style="width:0%"></div></div>' +
+      '  <div style="display:flex;flex-wrap:wrap;gap:6px;">' +
+      '    <button type="button" id="sd2PlResumeBtn" class="sd2-smart-btn" style="flex:1;min-width:130px;">▶ Resume Next</button>' +
+      '    <button type="button" id="sd2PlPlayAllBtn" class="sd2-add-btn" style="flex:1;min-width:130px;background:#1e293b;border:1px solid rgba(148,163,184,0.3);">📺 Play Full Playlist</button>' +
+      '    <button type="button" id="sd2PlRefreshBtn" class="sd2-add-btn" style="padding:6px 10px;background:#0f172a;border:1px solid rgba(148,163,184,0.28);">↻</button>' +
+      '  </div>' +
+      '  <div id="sd2PlVideoList" style="overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:7px;padding-right:2px;-webkit-overflow-scrolling:touch;"></div>' +
+      '</div>';
+    document.body.appendChild(mod);
+    mod.addEventListener('click', function (e) { if (e.target === mod) mod.classList.remove('sd2-show'); });
+    document.getElementById('sd2PlCloseBtn').addEventListener('click', function () { mod.classList.remove('sd2-show'); });
+    return mod;
+  }
+
+  function renderPlaylistModalBody() {
+    if (!activePlaylistModalState) return;
+    const listId = activePlaylistModalState.list;
+    const title = activePlaylistModalState.title;
+    const ps = loadPlaylistStore();
+    const entry = ps[listId] || { items: [], videos: {}, total: 0 };
+    const itemsArr = Array.isArray(entry.items) ? entry.items.slice() : [];
+    const videosMap = (entry.videos && typeof entry.videos === 'object') ? entry.videos : {};
+
+    const knownSet = new Set(itemsArr.map(function (x) { return x.v; }));
+    Object.keys(videosMap).forEach(function (v) {
+      if (!knownSet.has(v)) {
+        knownSet.add(v);
+        itemsArr.push({ v: v, title: resolveLectureTitle(v, videosMap[v].title || ('Video ' + (itemsArr.length + 1))) });
+      }
+    });
+
+    const stats = getPlaylistStats(listId, ps) || { done: 0, watched: 0, total: itemsArr.length, real: 0, pct: 0 };
+    const titleElM = document.getElementById('sd2PlModalTitle');
+    const statsElM = document.getElementById('sd2PlModalStats');
+    const fillElM = document.getElementById('sd2PlProgressFill');
+    const listElM = document.getElementById('sd2PlVideoList');
+    if (titleElM) titleElM.textContent = '📋 ' + title;
+    if (statsElM) {
+      statsElM.textContent = itemsArr.length > 0
+        ? (stats.done + ' / ' + Math.max(stats.total, itemsArr.length) + ' videos completed (' + stats.pct + '%) • Watched: ' + fmtDur(stats.real))
+        : (activePlaylistModalState.loading ? 'Fetching all videos in this playlist...' : 'Tap "Play Full Playlist" — every video you watch tracks automatically here');
+    }
+    if (fillElM) fillElM.style.width = Math.min(100, stats.pct) + '%';
+    if (!listElM) return;
+
+    if (!itemsArr.length) {
+      listElM.innerHTML = activePlaylistModalState.loading
+        ? '<div class="rbx-card p-4 text-center text-xs text-slate-300">🔍 Loading playlist videos...</div>'
+        : '<div class="rbx-card p-4 text-center text-xs text-slate-300">Could not fetch playlist list directly right now. Tap <strong>📺 Play Full Playlist</strong> above — every video you play will appear & track here automatically!</div>';
+      return;
+    }
+
+    const ws = loadWatchStore();
+    const watchByVid = {};
+    Object.keys(ws).forEach(function (d) {
+      const dm = ws[d] || {};
+      Object.keys(dm).forEach(function (vid) {
+        const r = dm[vid] || {};
+        if (!watchByVid[vid]) watchByVid[vid] = { real: 0, pct: 0 };
+        watchByVid[vid].real += Number(r.real) || 0;
+        watchByVid[vid].pct = Math.max(watchByVid[vid].pct, Number(r.pct) || 0);
+      });
+    });
+
+    listElM.innerHTML = itemsArr.map(function (it, idx) {
+      const vr = videosMap[it.v] || {};
+      const w = watchByVid[it.v] || { real: 0, pct: 0 };
+      const real = Math.max(Number(vr.real) || 0, w.real);
+      const pct = Math.min(100, Math.max(Number(vr.pct) || 0, w.pct));
+      const isDone = (vr.manualDone === true) || (vr.manualDone !== false && (vr.done || pct >= 85));
+      return (
+        '<div class="sd2-pl-row ' + (isDone ? 'sd2-pl-done' : '') + '">' +
+        '  <button type="button" class="sd2-pl-chk" data-pl-chk="' + escapeHtml(it.v) + '" title="Mark Completed">' + (isDone ? '✓' : (idx + 1)) + '</button>' +
+        '  <div class="sd2-pl-info">' +
+        '    <div class="sd2-pl-title">' + escapeHtml(it.title || ('Video #' + (idx + 1))) + '</div>' +
+        '    <div class="sd2-pl-meta">' +
+        '      <span>' + (isDone ? '✓ Completed' : (real > 0 ? (fmtDur(real) + ' • ' + pct + '%') : 'Not started')) + '</span>' +
+        '    </div>' +
+        '    <div class="sd2-watch-track" style="height:4px;margin-top:4px;"><div class="sd2-watch-fill" style="width:' + (isDone ? 100 : pct) + '%"></div></div>' +
+        '  </div>' +
+        '  <button type="button" class="sd2-pl-play" data-pl-play="' + escapeHtml(it.v) + '" data-pl-t="' + escapeHtml(it.title || '') + '">▶ Play</button>' +
+        '</div>'
+      );
+    }).join('');
+
+    if (!listElM.dataset.sd2PlBound) {
+      listElM.dataset.sd2PlBound = '1';
+      listElM.addEventListener('click', function (e) {
+        if (!activePlaylistModalState) return;
+        const chk = e.target && e.target.closest ? e.target.closest('[data-pl-chk]') : null;
+        if (chk) {
+          const vid = chk.dataset.plChk;
+          const curPs = loadPlaylistStore();
+          const lid = activePlaylistModalState.list;
+          if (!curPs[lid]) curPs[lid] = { items: [], videos: {}, total: 0 };
+          if (!curPs[lid].videos) curPs[lid].videos = {};
+          const prev = curPs[lid].videos[vid] || { real: 0, pct: 0, dur: 0, done: false };
+          const nowDone = !((prev.manualDone === true) || (prev.manualDone !== false && (prev.done || (prev.pct || 0) >= 85)));
+          prev.manualDone = nowDone;
+          prev.done = nowDone;
+          if (nowDone && (prev.pct || 0) < 100) prev.pct = 100;
+          if (!nowDone) prev.pct = Math.min(prev.pct || 0, 80);
+          prev.lastAtMs = Date.now();
+          curPs[lid].videos[vid] = prev;
+          savePlaylistStore(curPs);
+          // Mirror playlist completion to sd2_watch_v1 so partner sees real-time progress
+          try {
+            const wsSync = loadWatchStore();
+            const td = istDateStr(0);
+            if (!wsSync[td]) wsSync[td] = {};
+            const ex = wsSync[td][vid] || { title: resolveLectureTitle(vid, ''), real: 0, dur: 0, pct: 0, segs: [], openedAtMs: Date.now() };
+            const foundItem = (curPs[lid].items || []).find(function (x) { return x.v === vid; });
+            if (foundItem && foundItem.title) ex.title = foundItem.title;
+            ex.pct = nowDone ? 100 : Math.min(Number(ex.pct) || 0, 80);
+            ex.real = Math.max(Number(ex.real) || 0, nowDone ? 60 : 0);
+            ex.lastAtMs = Date.now();
+            ex.dirty = true;
+            wsSync[td][vid] = ex;
+            saveWatchStore(wsSync);
+            enqueueEvent('lecture', getCurrentTabName(), (nowDone ? 'Completed: ' : 'Unchecked: ') + (ex.title || vid));
+            scheduleFastPush();
+          } catch (_) {}
+          renderPlaylistModalBody();
+          refreshWatchBadges();
+          return;
+        }
+        const playBtn = e.target && e.target.closest ? e.target.closest('[data-pl-play]') : null;
+        if (playBtn) {
+          const vid = playBtn.dataset.plPlay;
+          const vTitle = playBtn.dataset.plT || activePlaylistModalState.title;
+          const lid = activePlaylistModalState.list;
+          const mod = document.getElementById('sd2PlaylistModal');
+          if (mod) mod.classList.remove('sd2-show');
+          openPlayer({ v: vid, list: lid, href: 'https://www.youtube.com/watch?v=' + vid + '&list=' + lid }, vTitle);
+        }
+      });
+    }
+  }
+
+  function openPlaylistModal(parsed, title) {
+    if (!parsed || !parsed.list) {
+      openPlayer(parsed, title);
+      return;
+    }
+    const mod = ensurePlaylistModal();
+    const listId = parsed.list;
+    const plTitle = (title || 'YouTube Playlist').trim();
+    const ps = loadPlaylistStore();
+    const hasCached = !!(ps[listId] && Array.isArray(ps[listId].items) && ps[listId].items.length > 0);
+    activePlaylistModalState = {
+      list: listId,
+      v: parsed.v || '',
+      href: parsed.href || ('https://www.youtube.com/playlist?list=' + listId),
+      title: plTitle,
+      loading: !hasCached,
+    };
+
+    const resumeBtn = document.getElementById('sd2PlResumeBtn');
+    const playAllBtn = document.getElementById('sd2PlPlayAllBtn');
+    const refreshBtn = document.getElementById('sd2PlRefreshBtn');
+
+    const doFetch = function () {
+      if (!activePlaylistModalState || activePlaylistModalState.list !== listId) return;
+      activePlaylistModalState.loading = true;
+      renderPlaylistModalBody();
+      fetchPlaylistVideosFromWeb(listId)
+        .then(function (fetchedItems) {
+          const curPs = loadPlaylistStore();
+          if (!curPs[listId]) curPs[listId] = { items: [], videos: {}, total: 0 };
+          curPs[listId].items = fetchedItems;
+          curPs[listId].total = Math.max(Number(curPs[listId].total) || 0, fetchedItems.length);
+          curPs[listId].updatedAtMs = Date.now();
+          savePlaylistStore(curPs);
+          if (activePlaylistModalState && activePlaylistModalState.list === listId) {
+            activePlaylistModalState.loading = false;
+            renderPlaylistModalBody();
+          }
+          refreshWatchBadges();
+        })
+        .catch(function () {
+          if (activePlaylistModalState && activePlaylistModalState.list === listId) {
+            activePlaylistModalState.loading = false;
+            renderPlaylistModalBody();
+          }
+        });
+    };
+
+    if (resumeBtn) {
+      resumeBtn.onclick = function () {
+        const curPs = loadPlaylistStore();
+        const entry = curPs[listId] || { items: [], videos: {} };
+        const items = Array.isArray(entry.items) ? entry.items : [];
+        const vMap = entry.videos || {};
+        const nextVid = items.find(function (it) {
+          const r = vMap[it.v] || {};
+          return !((r.manualDone === true) || (r.manualDone !== false && (r.done || (r.pct || 0) >= 85)));
+        }) || items[0];
+        mod.classList.remove('sd2-show');
+        if (nextVid && nextVid.v) {
+          openPlayer({ v: nextVid.v, list: listId, href: 'https://www.youtube.com/watch?v=' + nextVid.v + '&list=' + listId }, nextVid.title || plTitle);
+        } else {
+          openPlayer(parsed, plTitle);
+        }
+      };
+    }
+    if (playAllBtn) {
+      playAllBtn.onclick = function () {
+        mod.classList.remove('sd2-show');
+        openPlayer(parsed, plTitle);
+      };
+    }
+    if (refreshBtn) {
+      refreshBtn.onclick = doFetch;
+    }
+
+    renderPlaylistModalBody();
+    mod.classList.add('sd2-show');
+    if (!hasCached || !ps[listId].updatedAtMs || (Date.now() - ps[listId].updatedAtMs) > 3600000) {
+      doFetch();
+    }
+  }
+
+  function packPracticeDetails(item) {
+    const clean = String((item && item.details) || '').replace(/\s*\[\[sd2:[^\]]*\]\]/g, '').trim();
+    const cat = (item && item.category) ? String(item.category).trim().slice(0, 12) : '';
+    const ch = (item && item.chapter) ? String(item.chapter).trim().slice(0, 48) : '';
+    if (!cat && !ch) return clean.slice(0, 120);
+    const tag = '[[sd2:' + cat + '|' + ch + ']]';
+    const maxClean = Math.max(0, 120 - tag.length - (clean ? 1 : 0));
+    return (clean ? (clean.slice(0, maxClean) + ' ') : '') + tag;
+  }
+
+  function unpackPracticeItem(p) {
+    if (!p || typeof p !== 'object') return p;
+    const d = String(p.details || '');
+    const m = d.match(/\[\[sd2:([^|\]]*)\|([^\]]*)\]\]/);
+    if (!m) return p;
+    const copy = Object.assign({}, p);
+    copy.details = d.replace(/\s*\[\[sd2:[^\]]*\]\]/g, '').trim();
+    if (!copy.category && m[1]) copy.category = m[1].trim();
+    if (!copy.chapter && m[2]) copy.chapter = m[2].trim();
+    return copy;
   }
 
   // ==================== PHASE 2: EXACT WATCH TRACKER (CLAUDE SECTION 4) ====================
@@ -401,6 +819,15 @@
     } catch (_) {}
   }
 
+  let fastPushTimer = null;
+  function scheduleFastPush(delayMs) {
+    if (!navigator.onLine) return;
+    clearTimeout(fastPushTimer);
+    fastPushTimer = setTimeout(function () {
+      flushAllSync();
+    }, Number(delayMs) >= 0 ? Number(delayMs) : 300);
+  }
+
   function enqueueEvent(kind, tab, title) {
     const q = loadQueue();
     const id = 'ev_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
@@ -414,6 +841,7 @@
     });
     saveQueue(q);
     renderSharedSummary(lastServerSummary);
+    scheduleFastPush(300);
   }
 
   function getCurrentTabName() {
@@ -423,9 +851,20 @@
   }
 
   let flushing = false;
+  let flushStartedAt = 0;
+  let flushNeedMore = false;
   function flushAllSync() {
-    if (flushing || !navigator.onLine) return;
+    if (!navigator.onLine) return Promise.resolve(false);
+    if (flushing) {
+      // Deadlock watchdog: release if stuck > 15s
+      if (Date.now() - flushStartedAt < 15000) {
+        flushNeedMore = true;
+        return Promise.resolve(false);
+      }
+    }
     flushing = true;
+    flushStartedAt = Date.now();
+    flushNeedMore = false;
 
     const q = loadQueue();
     const store = loadWatchStore();
@@ -450,38 +889,55 @@
     });
 
     const jobs = [];
+    let sentMoreEvents = false;
+    let sentMoreWatch = false;
     if (q.length > 0) {
       const batch = q.slice(0, 40);
+      if (q.length > 40) sentMoreEvents = true;
       jobs.push(
         apiFetch('/v2/events', 'POST', { events: batch }).then(function (r) {
           if (r && r.ok) {
             const cur = loadQueue();
             const sentIds = new Set(batch.map(function (x) { return x.eventId; }));
             saveQueue(cur.filter(function (x) { return !sentIds.has(x.eventId); }));
+            return true;
           }
-        }).catch(function () {})
+          sentMoreEvents = false;
+          return false;
+        }).catch(function () { sentMoreEvents = false; return false; })
       );
     }
 
     if (dirtyWatch.length > 0) {
       const wBatch = dirtyWatch.slice(0, 30);
+      if (dirtyWatch.length > 30) sentMoreWatch = true;
       jobs.push(
         apiFetch('/v2/watch', 'POST', { items: wBatch }).then(function (r) {
           if (r && r.ok) {
             const latest = loadWatchStore();
             wBatch.forEach(function (it) {
-              if (latest[it.date] && latest[it.date][it.videoId]) {
-                latest[it.date][it.videoId].dirty = false;
+              const curRec = latest[it.date] && latest[it.date][it.videoId];
+              if (curRec && (Number(curRec.lastAtMs) || 0) <= (Number(it.lastAtMs) || 0)) {
+                curRec.dirty = false;
               }
             });
             saveWatchStore(latest);
+            return true;
           }
-        }).catch(function () {})
+          sentMoreWatch = false;
+          return false;
+        }).catch(function () { sentMoreWatch = false; return false; })
       );
     }
 
-    Promise.all(jobs).finally(function () {
+    return Promise.all(jobs).then(function (results) {
+      return results.every(Boolean);
+    }).finally(function () {
       flushing = false;
+      if (sentMoreEvents || sentMoreWatch || flushNeedMore) {
+        flushNeedMore = false;
+        setTimeout(flushAllSync, 150);
+      }
     });
   }
 
@@ -588,7 +1044,7 @@
     const retryPBtn = document.getElementById('sd2RetryPlayerBtn');
     if (retryPBtn) retryPBtn.addEventListener('click', function () {
       if (!activeMedia || !frameEl) return;
-      const q = activeMedia.v ? ('v=' + encodeURIComponent(activeMedia.v)) : ('list=' + encodeURIComponent(activeMedia.list));
+      const q = (activeMedia.v && activeMedia.list) ? ('v=' + encodeURIComponent(activeMedia.v) + '&list=' + encodeURIComponent(activeMedia.list)) : (activeMedia.v ? ('v=' + encodeURIComponent(activeMedia.v)) : ('list=' + encodeURIComponent(activeMedia.list)));
       showPlayerLoading(activeMedia.href);
       frameEl.src = WORKER_ORIGIN + '/player?' + q + '&r=' + Date.now();
     });
@@ -624,8 +1080,20 @@
       rec.pct = coverage(rec, m.d);
     }
     saveWatchStore(store);
+    let plInfo = null;
+    if (activeMedia.list) {
+      plInfo = recordPlaylistProgress(activeMedia.list, m.vid, rec, m);
+      if (activePlaylistModalState && activePlaylistModalState.list === activeMedia.list) renderPlaylistModalBody();
+    }
     if (statsEl) {
-      statsEl.textContent = 'Real: ' + fmtDur(rec.real) + ' • Covered: ' + (rec.pct || 0) + '%';
+      if (plInfo) {
+        const plTxt = plInfo.total > 0
+          ? ('Playlist: ' + plInfo.done + '/' + plInfo.total + ' (' + plInfo.pct + '%)')
+          : ('Playlist: ' + plInfo.watched + ' vid' + (plInfo.watched > 1 ? 's' : '') + ' • ' + fmtDur(plInfo.real));
+        statsEl.textContent = 'Real: ' + fmtDur(rec.real) + ' (' + (rec.pct || 0) + '%) • ' + plTxt;
+      } else {
+        statsEl.textContent = 'Real: ' + fmtDur(rec.real) + ' • Covered: ' + (rec.pct || 0) + '%';
+      }
     }
     refreshWatchBadges();
     renderSharedSummary(lastServerSummary);
@@ -670,7 +1138,7 @@
     if (typeof window.__sd2OpenPreviewPlayer === 'function') {
       window.__sd2OpenPreviewPlayer(activeMedia);
     } else {
-      const q = parsed.v ? ('v=' + encodeURIComponent(parsed.v)) : ('list=' + encodeURIComponent(parsed.list));
+      const q = (parsed.v && parsed.list) ? ('v=' + encodeURIComponent(parsed.v) + '&list=' + encodeURIComponent(parsed.list)) : (parsed.v ? ('v=' + encodeURIComponent(parsed.v)) : ('list=' + encodeURIComponent(parsed.list)));
       showPlayerLoading(activeMedia.href);
       frameEl.src = WORKER_ORIGIN + '/player?' + q;
     }
@@ -964,7 +1432,8 @@
     e.preventDefault();
     const card = a.closest('.rbx-card, [data-vid], li, .rounded-2xl, .rounded-xl');
     const title = extractCleanLectureTitle(card, a, parsed);
-    openPlayer(parsed, title);
+    if (parsed.list) openPlaylistModal(parsed, title);
+    else openPlayer(parsed, title);
   }, true);
 
   // Receive tick & error messages from Worker /player iframe
@@ -1072,32 +1541,55 @@
       });
     });
 
+    const plStore = loadPlaylistStore();
     document.querySelectorAll('a[href*="youtu"]').forEach(function (a) {
       if (a.dataset.sd2Bypass === '1') return;
       const parsed = parseYouTubeUrl(a.href);
-      if (!parsed || !parsed.v || !byVid[parsed.v]) return;
-      const info = byVid[parsed.v];
-      if (info.real < 1 && info.pct === 0) return;
+      if (!parsed) return;
+
+      let keyAttr = '';
+      let labelText = '';
+      let fillPct = 0;
+      let sig = '';
+
+      if (parsed.list) {
+        const pl = getPlaylistStats(parsed.list, plStore);
+        if (!pl || (pl.real < 1 && pl.watched === 0)) return;
+        keyAttr = 'pl_' + parsed.list;
+        fillPct = pl.pct;
+        labelText = pl.total > 0
+          ? ('🎬 ' + pl.done + '/' + pl.total + ' done (' + pl.pct + '% • ' + fmtDur(pl.real) + ')')
+          : ('🎬 ' + pl.watched + ' vid' + (pl.watched > 1 ? 's' : '') + ' (' + pl.pct + '% • ' + fmtDur(pl.real) + ')');
+        sig = 'pl:' + pl.done + ':' + pl.watched + ':' + pl.total + ':' + pl.real + ':' + pl.pct;
+      } else if (parsed.v && byVid[parsed.v]) {
+        const info = byVid[parsed.v];
+        if (info.real < 1 && info.pct === 0) return;
+        keyAttr = parsed.v;
+        fillPct = info.pct;
+        labelText = '✓ ' + fmtDur(info.real) + ' (' + info.pct + '%)';
+        sig = info.real + ':' + info.pct;
+      } else {
+        return;
+      }
 
       const card = (a.parentElement && a.parentElement.closest('.rbx-card, .rounded-2xl, .rounded-xl')) || a.parentElement;
       if (!card) return;
       const textCol = card.querySelector('.min-w-0, .flex-1') || card;
-      let pill = card.querySelector('.sd2-watch-pill[data-vid="' + parsed.v + '"]');
+      let pill = card.querySelector('.sd2-watch-pill[data-vid="' + keyAttr + '"]');
       if (!pill) {
         pill = document.createElement('div');
         pill.className = 'sd2-watch-pill sd2-watch-pill-inline';
-        pill.dataset.vid = parsed.v;
+        pill.dataset.vid = keyAttr;
         textCol.appendChild(pill);
       } else if (pill.parentElement !== textCol) {
         pill.classList.add('sd2-watch-pill-inline');
         textCol.appendChild(pill);
       }
-      const sig = info.real + ':' + info.pct;
       if (pill.dataset.sd2Sig !== sig) {
         pill.dataset.sd2Sig = sig;
         pill.innerHTML =
-          '<span>✓ ' + fmtDur(info.real) + ' (' + info.pct + '%)</span>' +
-          '<div class="sd2-watch-track"><div class="sd2-watch-fill" style="width:' + Math.min(100, info.pct) + '%"></div></div>';
+          '<span>' + escapeHtml(labelText) + '</span>' +
+          '<div class="sd2-watch-track"><div class="sd2-watch-fill" style="width:' + Math.min(100, fillPct) + '%"></div></div>';
       }
     });
   }
@@ -1767,14 +2259,59 @@
     renderSharedSummary(s);
   };
 
+  function hydrateLocalWatchFromServer(meWatch) {
+    if (!meWatch || typeof meWatch !== 'object') return false;
+    const store = loadWatchStore();
+    let changed = false;
+    const items = Array.isArray(meWatch) ? meWatch : (Array.isArray(meWatch.items) ? meWatch.items : []);
+    items.forEach(function (it) {
+      if (!it || !it.videoId) return;
+      const d = it.date || istDateStr(0);
+      if (!store[d]) store[d] = {};
+      const cur = store[d][it.videoId];
+      if (cur && cur.dirty) return; // Never overwrite unsynced local progress
+      const srvReal = Number(it.realSec) || 0;
+      const srvPct = Math.min(100, Number(it.coveragePct) || 0);
+      const curReal = cur ? (Number(cur.real) || 0) : 0;
+      const curPct = cur ? (Number(cur.pct) || 0) : 0;
+      if (!cur || srvReal > curReal || srvPct > curPct) {
+        store[d][it.videoId] = Object.assign({
+          title: it.title || '',
+          real: 0,
+          dur: 0,
+          pct: 0,
+          segs: [],
+          openedAtMs: it.openedAtMs || Date.now(),
+          lastAtMs: it.lastAtMs || Date.now(),
+          dirty: false,
+        }, cur || {}, {
+          title: (cur && cur.title) || it.title || '',
+          real: Math.max(curReal, srvReal),
+          pct: Math.max(curPct, srvPct),
+          lastAtMs: Math.max(cur ? (Number(cur.lastAtMs) || 0) : 0, Number(it.lastAtMs) || 0),
+          dirty: false,
+        });
+        changed = true;
+      }
+    });
+    if (changed) saveWatchStore(store);
+    return changed;
+  }
+
   let lastSummarySig = '';
+  let summaryReqSeq = 0;
   function fetchSharedSummary() {
-    if (!navigator.onLine) return;
-    apiFetch('/v2/summary', 'GET')
+    if (!navigator.onLine) return Promise.resolve(false);
+    const seq = ++summaryReqSeq;
+    return apiFetch('/v2/summary', 'GET')
       .then(function (r) {
+        if (seq !== summaryReqSeq) return false;
         if (r && r.ok) {
           lastServerSummary = r;
           updatePartnerPresenceUi(r.partner && r.partner.presence, r.serverTimeMs);
+          if (r.me && r.me.watch && hydrateLocalWatchFromServer(r.me.watch)) {
+            refreshWatchBadges();
+          }
           let sig = '';
           try {
             sig = JSON.stringify({ me: r.me, partner: r.partner, linked: r.linked });
@@ -1783,9 +2320,11 @@
             lastSummarySig = sig;
             renderSharedSummary(r);
           }
+          return true;
         }
+        return false;
       })
-      .catch(function () {});
+      .catch(function () { return false; });
   }
 
   function bindActivityListeners() {
@@ -1793,6 +2332,7 @@
       const navBtn = e.target && e.target.closest ? e.target.closest('[data-nav]') : null;
       if (navBtn) {
         enqueueEvent('tab', navBtn.dataset.nav, 'Switched to ' + navBtn.dataset.nav);
+        setTimeout(sendPresenceHeartbeat, 60);
         return;
       }
       const bmode = e.target && e.target.closest ? e.target.closest('[data-bmode]') : null;
@@ -2178,9 +2718,10 @@
     const del = loadDeletedPracticeIds();
     del.push(itemId);
     saveDeletedPracticeIds(del);
-    try { queueUpload('/v2/practice/delete', { id: itemId, deletedBy: 'Abhishek', deletedAtMs: Date.now() }); } catch (_) {}
+    try { queueUpload('/v2/practice', { id: itemId, track: 'bcom', subject: 'General', year: '', kind: 'paper', details: DELETED_TOMBSTONE, title: DELETED_TOMBSTONE, paperUrl: '', solutionUrl: '', source: 'drive', addedAtMs: Date.now() }); } catch (_) {}
     renderSscPracticeCards();
     renderPracticeCards();
+    renderDynamicPyqRadar();
   }
 
   // ---- Lazy loaders for pdf.js (deep text reader) & pdf-lib (in-app PDF splitter) ----
@@ -2792,12 +3333,19 @@
 
   function getAllPracticePapers() {
     const deletedSet = new Set(loadDeletedPracticeIds());
+    (serverPracticePapers || []).forEach(function (p) {
+      if (p && p.id && (p.title === DELETED_TOMBSTONE || p.details === DELETED_TOMBSTONE)) {
+        deletedSet.add(p.id);
+      }
+    });
     const merged = [];
     const seen = new Set();
     const sources = [].concat(serverPracticePapers || [], loadLocalPractice() || [], bundledPracticePapers || []);
     sources.forEach(function (p) {
       if (!p || !p.title) return;
+      if (p.title === DELETED_TOMBSTONE || p.details === DELETED_TOMBSTONE) return;
       if (p.id && deletedSet.has(p.id)) return;
+      p = unpackPracticeItem(p);
       const key = p.id || (String(p.track || 'bcom') + '|' + String(p.subject || '').toLowerCase() + '|' + String(p.title).toLowerCase());
       if (seen.has(key)) return;
       seen.add(key);
@@ -3707,6 +4255,7 @@
 
   let bundledPracticeLoaded = false;
   let lastServerPracticeSig = '';
+  let practiceReqSeq = 0;
   function loadPracticeData() {
     if (!bundledPracticeLoaded) {
       bundledPracticeLoaded = true;
@@ -3716,6 +4265,7 @@
           bundledPracticePapers = (data && Array.isArray(data.papers)) ? data.papers : [];
           renderPracticeCards();
           renderSscPracticeCards();
+          renderDynamicPyqRadar();
         })
         .catch(function () {
           bundledPracticePapers = [];
@@ -3725,8 +4275,10 @@
     }
 
     if (navigator.onLine) {
-      apiFetch('/v2/practice', 'GET')
+      const seq = ++practiceReqSeq;
+      return apiFetch('/v2/practice', 'GET')
         .then(function (r) {
+          if (seq !== practiceReqSeq) return false;
           if (r && r.ok && Array.isArray(r.papers)) {
             let sig = '';
             try { sig = JSON.stringify(r.papers); } catch (_) { sig = String(Date.now()); }
@@ -3735,11 +4287,15 @@
               serverPracticePapers = r.papers;
               renderPracticeCards();
               renderSscPracticeCards();
+              renderDynamicPyqRadar();
             }
+            return true;
           }
+          return false;
         })
-        .catch(function () {});
+        .catch(function () { return false; });
     }
+    return Promise.resolve(false);
   }
 
 
@@ -4066,16 +4622,24 @@
     const del = loadDeletedLectureIds();
     del.push(itemId);
     saveDeletedLectureIds(del);
-    try { queueUpload('/v2/content/delete', { id: itemId, deletedBy: 'Abhishek', deletedAtMs: Date.now() }); } catch (_) {}
-    renderAddedLecturesIntoDom();
+    try { queueUpload('/v2/content', { id: itemId, area: 'lecture', track: 'bcom', subject: '', unit: '', seq: 0, year: '', kind: 'paper', channel: '', details: DELETED_TOMBSTONE, title: DELETED_TOMBSTONE, url: '', paperUrl: '', solutionUrl: '', source: 'drive', addedAtMs: Date.now() }); } catch (_) {}
+    renderAllAddedContent();
+    renderDynamicPyqRadar();
+    refreshWatchBadges();
   }
 
   function getAllAddedContent() {
     const deletedSet = new Set(loadDeletedLectureIds());
+    (serverContentItems || []).forEach(function (it) {
+      if (it && it.id && (it.title === DELETED_TOMBSTONE || it.details === DELETED_TOMBSTONE)) {
+        deletedSet.add(it.id);
+      }
+    });
     const merged = [];
     const seen = new Set();
     [].concat(serverContentItems || [], loadLocalContent() || []).forEach(function (it) {
       if (!it || !it.title) return;
+      if (it.title === DELETED_TOMBSTONE || it.details === DELETED_TOMBSTONE) return;
       if (it.id && deletedSet.has(it.id)) return;
       const key = it.id || (it.area + '|' + it.track + '|' + it.subject + '|' + it.title.toLowerCase());
       if (seen.has(key)) return;
@@ -4094,10 +4658,13 @@
   }
 
   let lastServerContentSig = '';
+  let contentReqSeq = 0;
   function loadServerContent() {
-    if (!navigator.onLine) return;
-    apiFetch('/v2/content', 'GET')
+    if (!navigator.onLine) return Promise.resolve(false);
+    const seq = ++contentReqSeq;
+    return apiFetch('/v2/content', 'GET')
       .then(function (r) {
+        if (seq !== contentReqSeq) return false;
         if (r && r.ok && Array.isArray(r.items)) {
           let sig = '';
           try { sig = JSON.stringify(r.items); } catch (_) { sig = String(Date.now()); }
@@ -4106,10 +4673,14 @@
             serverContentItems = r.items;
             indexCatalogVideos(true);
             renderAllAddedContent();
+            renderDynamicPyqRadar();
+            refreshWatchBadges();
           }
+          return true;
         }
+        return false;
       })
-      .catch(function () {});
+      .catch(function () { return false; });
   }
 
   function buildNativeSscLectureCard(item) {
@@ -4310,6 +4881,201 @@
     manualTitleEdited: false,
   };
 
+
+  // ==================== v20270121 CROSS-TAB SMART DETECTOR BRAIN + TAILORED SECTION PROFILES ====================
+  const AREA_UI_PROFILES = {
+    lecture: {
+      icon: '🎬',
+      title: 'Smart Add Lecture',
+      subtitle: 'YouTube video or playlist • Auto-maps Subject, Unit & PYQ Radar',
+      saveText: '🎬 Add Lecture to StudyDuo',
+      unitLabel: 'Unit / Chapter',
+      unitPh: 'e.g. Unit I / Trigonometry',
+      metaLabel: 'Channel / Teacher',
+      metaPh: 'e.g. Gagan Pratap / Chapter Commerce',
+      titlePh: 'e.g. Unit I — Issue of Shares Lecture 1',
+      showLec: true, showFile: false, showUnit: true, showSeq: true, showMeta: true, showKind: false,
+    },
+    syllabus: {
+      icon: '📋',
+      title: 'Smart Add Syllabus',
+      subtitle: 'Official curriculum PDF • Auto-detects Track, Subject & Sem/Year',
+      saveText: '📋 Add Syllabus to StudyDuo',
+      unitLabel: 'Semester / Module',
+      unitPh: 'e.g. 4th Sem / Tier I & II',
+      metaLabel: 'Year / Session',
+      metaPh: 'e.g. 2026-27',
+      titlePh: 'e.g. NBU B.Com 4th Sem Corporate Accounting Syllabus',
+      showLec: false, showFile: true, showUnit: false, showSeq: false, showMeta: true, showKind: false,
+    },
+    notes: {
+      icon: '📝',
+      title: 'Smart Add Study Notes',
+      subtitle: 'Class notes or revision PDF • Auto-files to Subject & Unit/Chapter',
+      saveText: '📝 Add Notes to StudyDuo',
+      unitLabel: 'Unit / Chapter',
+      unitPh: 'e.g. Unit III Goodwill / Polity',
+      metaLabel: 'Year / Source',
+      metaPh: 'e.g. Handwritten / 2026',
+      titlePh: 'e.g. Unit III Goodwill Valuation Revision Notes',
+      showLec: false, showFile: true, showUnit: true, showSeq: true, showMeta: false, showKind: false,
+    },
+    pyq: {
+      icon: '🎯',
+      title: 'Smart Add PYQ',
+      subtitle: 'Previous year paper or solution • Syncs live to PYQ Radar',
+      saveText: '🎯 Add PYQ to StudyDuo',
+      unitLabel: 'Unit / Shift / Paper',
+      unitPh: 'e.g. Unit I / 13 Nov Shift 2',
+      metaLabel: 'Exam Year',
+      metaPh: 'e.g. 2026',
+      titlePh: 'e.g. NBU 2026 Major Corporate Accounting PYQ',
+      showLec: false, showFile: true, showUnit: true, showSeq: false, showMeta: true, showKind: true,
+    },
+    formula: {
+      icon: '📐',
+      title: 'Smart Add Formula Sheet',
+      subtitle: 'Formulas, identities & shortcuts • Auto-maps Subject & Chapter',
+      saveText: '📐 Add Formula Sheet',
+      unitLabel: 'Chapter / Topic',
+      unitPh: 'e.g. Mensuration 3D / Trigonometry',
+      metaLabel: 'Year / Tag',
+      metaPh: 'e.g. Quick Sheet',
+      titlePh: 'e.g. SSC Maths All Trigonometry Formulas Sheet',
+      showLec: false, showFile: true, showUnit: true, showSeq: true, showMeta: false, showKind: false,
+    },
+    practice: {
+      icon: '📄',
+      title: 'Smart Add Practice / Mock',
+      subtitle: 'Mock tests & practice sets • Auto-detects Set, Year & Paper/Solution',
+      saveText: '📄 Add Practice Paper',
+      unitLabel: 'Chapter / Set #',
+      unitPh: 'e.g. Mock 5 / Full Paper',
+      metaLabel: 'Year',
+      metaPh: 'e.g. 2026',
+      titlePh: 'e.g. SSC CHSL 2026 Maths Mock Test 1',
+      showLec: false, showFile: true, showUnit: true, showSeq: false, showMeta: true, showKind: true,
+    },
+  };
+
+  function detectBcomUnit(text, subject) {
+    const low = String(text || '').toLowerCase();
+    if (subject === 'corp') {
+      if (/\b(unit\s*[-:]?\s*iv\s*[- ]?b|unit\s*4\s*[- ]?b|amalgamation|absorption|as[-\s]?14|purchase\s+consideration)\b/i.test(low)) return 'Unit IV-B';
+      if (/\b(unit\s*[-:]?\s*iv\s*[- ]?a|unit\s*4\s*[- ]?a|internal\s+reconstruction|capital\s+reduction)\b/i.test(low)) return 'Unit IV-A';
+      if (/\b(unit\s*[-:]?\s*v\b|unit\s*5\b|holding\s+compan(?:y|ies)|consolidated\s+balance|as[-\s]?21|subsidiary|minority\s+interest)\b/i.test(low)) return 'Unit V';
+      if (/\b(unit\s*[-:]?\s*iii\b|unit\s*3\b|goodwill|valuation\s+of\s+shares?|super\s+profit|capitalisation\s+method)\b/i.test(low)) return 'Unit III';
+      if (/\b(unit\s*[-:]?\s*ii\b|unit\s*2\b|final\s+accounts?|schedule\s*iii|schedule\s*3|proforma\s+balance)\b/i.test(low)) return 'Unit II';
+      if (/\b(unit\s*[-:]?\s*i\b|unit\s*1\b|issue\s+of\s+shares?|pro[-\s]?rata|forfeiture|re[-\s]?issue|buy[-\s]?back(?:\s+of\s+shares?)?|bonus\s+shares?|redemption\s+of\s+pref(?:erence)?|debentures?)\b/i.test(low)) return 'Unit I';
+    }
+    const um = low.match(/\bunit\s*[-:]?\s*(iv\s*[- ]?[ab]|i{1,3}|v|[1-5](?:\s*[- ]?[ab])?)\b/i);
+    if (um) {
+      const tok = um[1].toUpperCase().replace(/\s+/g, '');
+      const numMap = { '1': 'I', '2': 'II', '3': 'III', '4': 'IV', '4A': 'IV-A', '4B': 'IV-B', '5': 'V' };
+      return 'Unit ' + (numMap[tok] || tok);
+    }
+    return '';
+  }
+
+  function detectSmartArea(rawText, url, fallbackArea) {
+    if (url && parseYouTubeUrl(url)) return 'lecture';
+    const low = String(rawText || '').toLowerCase();
+    const scores = { lecture: 0, syllabus: 0, notes: 0, pyq: 0, practice: 0, formula: 0 };
+
+    function add(area, re, wt) {
+      const m = low.match(re);
+      if (m) scores[area] += wt;
+    }
+
+    add('formula', /\b(formula|formulas|formulae|cheat\s*sheet|cheatsheet|sutra|identities|short\s*tricks?|shortcuts?|theorem\s*sheet|all\s+formulas?)\b/i, 9);
+    add('syllabus', /\b(syllabus|curriculum|course\s*structure|cbcs\s+syllabus|nep\s+syllabus|exam\s+pattern|detailed\s+syllabus|unit[-\s]?wise\s+syllabus)\b/i, 10);
+    add('pyq', /\b(pyq|pyqs|previous\s+year|past\s+paper|held\s+on|shift\s*[-#]?\s*[1-4]|s[1-4]\b|tier[-\s]?[12i]\s+paper|hons\s+20\d\d|dsc\s+20\d\d|major\s+20\d\d|question\s+paper\s+20\d\d|solved\s+20\d\d)\b/i, 7);
+    add('pyq', /\b(2019|2020|2021|2022|2023|2024|2025|2026)\s*(hons|dsc|major|prog|paper|pyq|solved|tier)\b/i, 6);
+    add('practice', /\b(mock\s*test|mock\s*[-#]?\s*\d+|practice\s*set|practice\s*paper|model\s*paper|sample\s*paper|test\s*series|similar\s*paper|expected\s+questions|worksheet|dpp)\b/i, 8);
+    add('notes', /\b(notes?|handwritten|class\s+notes|revision\s+notes|summary|capsule|one[-\s]?liner|handout|short\s+notes|lecture\s+notes|book\s+pdf|textbook|study\s+material)\b/i, 7);
+    add('lecture', /\b(lecture|lec\s*[-#]?\s*\d+|playlist|one\s+shot|marathon|full\s+video|youtube|youtu\.be|class\s*[-#]?\s*\d+\s+by|part\s*[-#]?\s*\d+\s+video)\b/i, 7);
+
+    let bestArea = fallbackArea || 'notes';
+    let bestScore = 0;
+    Object.keys(scores).forEach(function (a) {
+      if (scores[a] > bestScore) {
+        bestScore = scores[a];
+        bestArea = a;
+      }
+    });
+    return bestScore > 0 ? bestArea : (fallbackArea || 'notes');
+  }
+
+  function smartDetectUniversal(rawText, opts) {
+    const o = opts || {};
+    const url = String(o.url || '');
+    const body = String(o.pdfBody || '');
+    const combined = (String(rawText || '') + ' ' + body).trim();
+    const low = combined.toLowerCase();
+
+    // 1. High-precision Track + Subject pre-boosts for short titles (lectures, notes, formulas, syllabi)
+    let hintTrack = o.currentTrack || '';
+    let hintSubj = o.currentSubject || '';
+    let strongTrack = '';
+    let strongSubj = '';
+
+    const bcomStrong = [
+      ['corp', /\b(corporate\s+account(?:ing|s)?|corp\.?\s*a\/c|acfimaj|bmngmaj|comdscb|issue\s+of\s+shares?|forfeiture|pro[-\s]?rata|goodwill\s+valuation|valuation\s+of\s+goodwill|valuation\s+of\s+shares?|amalgamation|as[-\s]?14|holding\s+compan(?:y|ies)|consolidated\s+balance|as[-\s]?21|internal\s+reconstruction|capital\s+reduction|schedule\s*iii|buy[-\s]?back(?:\s+of\s+shares?)?|redemption\s+of\s+pref(?:erence)?)\b/i],
+      ['tax', /\b(income\s+tax|residential\s+status|heads?\s+of\s+income|salary\s+income|house\s+property|capital\s+gains?|pgbp|deductions?\s+u\/s|80c\b|80d\b|itr\b|assessment\s+year|previous\s+year\s+tax|agricultural\s+income|tax\s+law)\b/i],
+      ['dig', /\b(digital\s+fluency|cloud\s+computing|internet\s+of\s+things|\biot\b|cyber\s*security|big\s+data|artificial\s+intelligence|machine\s+learning|blockchain|e[-\s]?governance|digital\s+literacy|spreadsheet\s+basics)\b/i],
+      ['env', /\b(environmental\s+education|env\.?\s*ed|ecosystem|biodiversity|climate\s+change|global\s+warming|greenhouse|pollution\s+control|sustainable\s+development|solid\s+waste|ozone\s+depletion|wildlife\s+conservation)\b/i],
+      ['gs', /\b(gender\s+stud(?:y|ies)|gender\s+sensitiz(?:ation|ing)?|patriarchy|feminis[mt]|women\s+empowerment|sex\s+and\s+gender|gender\s+equality|gender\s+stereotypes?|glass\s+ceiling|domestic\s+violence\s+act)\b/i],
+      ['mffi', /\b(microfinance|micro[-\s]?finance|self\s+help\s+group|\bshg\b|nabard|grameen\s+bank|financial\s+inclusion|\bmfi\b|microcredit|micro[-\s]?credit|mudra\s+yojana|jlg\b|joint\s+liability\s+group)\b/i],
+    ];
+    for (let i = 0; i < bcomStrong.length; i++) {
+      if (bcomStrong[i][1].test(low)) {
+        strongTrack = 'bcom';
+        strongSubj = bcomStrong[i][0];
+        break;
+      }
+    }
+
+    if (!strongSubj) {
+      const sscStrong = [
+        ['Maths', /\b(trigonometry|mensuration|geometry|algebra|number\s+system|percentage|profit\s*(?:&|and)\s*loss|compound\s+interest|simple\s+interest|time\s*(?:&|and)\s*work|pipe\s*(?:&|and)\s*cistern|boat\s*(?:&|and)\s*stream|mixture\s*(?:&|and)\s*alligation|gagan\s+pratap|aditya\s+ranjan|rakesh\s+yadav|abhinay\s+maths|quant(?:itative)?\s+aptitude|ssc\s+maths?|chsl\s+maths?)\b/i],
+        ['English', /\b(synonyms?|antonyms?|idioms?\s*(?:&|and)?\s*phrases?|one[-\s]?word\s+substitution|cloze\s+test|active\s*(?:&|and)?\s*passive|direct\s*(?:&|and)?\s*indirect|narration|spot\s+the\s+error|sentence\s+improvement|para[-\s]?jumble|blackbook|neetu\s+singh|rani\s+mam|english\s+grammar|vocabulary|ssc\s+english|chsl\s+english)\b/i],
+        ['Reasoning', /\b(coding[-\s]?decoding|syllogism|blood\s+relation|number\s+series|analogy|mirror\s+image|water\s+image|paper\s+folding|dice\s+reasoning|seating\s+arrangement|venn\s+diagram|non[-\s]?verbal|piyush\s+varshney|vikramjeet|ssc\s+reasoning|chsl\s+reasoning|general\s+intelligence)\b/i],
+        ['GK', /\b(lucent|parmar\s+ssc|polity|indian\s+constitution|modern\s+history|ancient\s+history|medieval\s+history|geography\s+of\s+india|static\s+gk|current\s+affairs|five\s+year\s+plan|physics\s+gk|biology\s+gk|chemistry\s+gk|general\s+awareness|general\s+knowledge|ssc\s+gk|chsl\s+gk)\b/i],
+      ];
+      for (let i = 0; i < sscStrong.length; i++) {
+        if (sscStrong[i][1].test(low)) {
+          strongTrack = 'ssc';
+          strongSubj = sscStrong[i][0];
+          break;
+        }
+      }
+    }
+
+    if (strongTrack) hintTrack = strongTrack;
+    if (strongSubj) hintSubj = strongSubj;
+
+    const base = autoDetectPaperMeta(rawText || '', hintTrack || 'ssc', hintSubj || '', body, o.pageTexts || []);
+    const finalTrack = strongTrack || base.track;
+    const finalSubj = strongSubj || base.subject;
+    const finalArea = o.forceArea ? detectSmartArea(combined, url, o.currentArea) : (o.currentArea || detectSmartArea(combined, url, 'notes'));
+    const unit = finalTrack === 'bcom' ? detectBcomUnit(combined, finalSubj) : '';
+    const finalKind = (/\b(solution|solutions|solved|answer\s*key|key\s+pdf|ans\s*key)\b/i.test(low) && !/\b(unsolved|question\s+paper\s+only)\b/i.test(low))
+      ? 'solution'
+      : base.kind;
+    const finalCategory = finalArea === 'pyq' ? 'pyq' : (finalArea === 'practice' ? 'practice' : base.category);
+
+    return Object.assign({}, base, {
+      area: finalArea,
+      track: finalTrack,
+      subject: finalSubj,
+      subjectName: getSubjectName(finalTrack, finalSubj),
+      unit: unit,
+      kind: finalKind,
+      category: finalCategory,
+      isPlaylist: !!(url && parseYouTubeUrl(url) && parseYouTubeUrl(url).list),
+    });
+  }
+
   function ensureUniversalAddModal() {
     let mod = document.getElementById('sd2UniAddModal');
     if (mod) return mod;
@@ -4319,13 +5085,19 @@
     mod.innerHTML =
       '<div class="sd2-modal-box">' +
       '  <div class="sd2-modal-head">' +
-      '    <div>' +
-      '      <div style="font-size:13.5px;font-weight:800;color:#fff;">+ Add to StudyDuo</div>' +
-      '      <div style="font-size:10px;color:#6ee7b7;">Abhishek only • Added natively in Unit &amp; Syllabus sequence order</div>' +
+      '    <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">' +
+      '      <div id="sd2UniIconBadge" style="width:32px;height:32px;border-radius:10px;background:rgba(59,130,246,0.2);border:1px solid rgba(99,102,241,0.45);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;">⚡</div>' +
+      '      <div style="min-width:0;">' +
+      '        <div id="sd2UniModalTitle" style="font-size:13.5px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">+ Add to StudyDuo</div>' +
+      '        <div id="sd2UniModalSub" style="font-size:10px;color:#6ee7b7;">Abhishek only • Smart Detect tailored to this section</div>' +
+      '      </div>' +
       '    </div>' +
-      '    <button type="button" id="sd2UniCloseBtn" class="sd2-pbtn sd2-pbtn-close">✕</button>' +
+      '    <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">' +
+      '      <button type="button" id="sd2UniSettingsBtn" class="sd2-pbtn" title="Switch Section / Track" style="padding:4px 8px;font-size:12px;">⚙️</button>' +
+      '      <button type="button" id="sd2UniCloseBtn" class="sd2-pbtn sd2-pbtn-close">✕</button>' +
+      '    </div>' +
       '  </div>' +
-      '  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+      '  <div id="sd2UniScopeRow" style="display:none;grid-template-columns:1fr 1fr;gap:8px;padding:7px 8px;margin-bottom:4px;border-radius:10px;background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.18);">' +
       '    <div>' +
       '      <label class="sd2-field-label">Target Area</label>' +
       '      <select id="sd2UniArea" class="sd2-select">' +
@@ -4350,18 +5122,18 @@
       '      <label class="sd2-field-label">Subject</label>' +
       '      <select id="sd2UniSubject" class="sd2-select"></select>' +
       '    </div>' +
-      '    <div>' +
-      '      <label class="sd2-field-label">Unit / Topic</label>' +
+      '    <div id="sd2UniUnitWrap">' +
+      '      <label id="sd2UniUnitLbl" class="sd2-field-label">Unit / Topic</label>' +
       '      <input type="text" id="sd2UniUnit" class="sd2-input" placeholder="e.g. Unit I / Algebra" />' +
       '    </div>' +
       '  </div>' +
-      '  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
-      '    <div>' +
+      '  <div id="sd2UniSeqMetaRow" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+      '    <div id="sd2UniSeqWrap">' +
       '      <label class="sd2-field-label">Sequence # (Syllabus Order)</label>' +
       '      <input type="number" id="sd2UniSeq" class="sd2-input" min="1" max="999" placeholder="e.g. 1" />' +
       '    </div>' +
       '    <div id="sd2UniYearWrap">' +
-      '      <label class="sd2-field-label">Year / Channel</label>' +
+      '      <label id="sd2UniMetaLbl" class="sd2-field-label">Year / Channel</label>' +
       '      <input type="text" id="sd2UniMeta" class="sd2-input" placeholder="e.g. 2025 or Channel Name" />' +
       '    </div>' +
       '  </div>' +
@@ -4418,12 +5190,45 @@
       if (pref && list.some(function (s) { return s.id === pref; })) subjSel.value = pref;
     }
 
+    const settingsBtn = document.getElementById('sd2UniSettingsBtn');
+    const scopeRow = document.getElementById('sd2UniScopeRow');
+    if (settingsBtn && scopeRow) {
+      settingsBtn.addEventListener('click', function () {
+        const open = scopeRow.style.display === 'grid';
+        scopeRow.style.display = open ? 'none' : 'grid';
+      });
+    }
+
     function syncAreaUi() {
-      const isLec = areaSel.value === 'lecture';
-      document.getElementById('sd2UniLecWrap').style.display = isLec ? '' : 'none';
-      document.getElementById('sd2UniFileWrap').style.display = isLec ? 'none' : '';
-      document.getElementById('sd2UniKindBox').style.display = areaSel.value === 'practice' ? '' : 'none';
-      metaInp.placeholder = isLec ? 'Channel / Teacher Name' : 'Year (e.g. 2025)';
+      const prof = AREA_UI_PROFILES[areaSel.value] || AREA_UI_PROFILES.notes;
+      const trackLbl = trackSel.value === 'ssc' ? 'SSC CHSL' : 'B.Com 4th Sem';
+      const iconEl = document.getElementById('sd2UniIconBadge');
+      const titleH = document.getElementById('sd2UniModalTitle');
+      const subH = document.getElementById('sd2UniModalSub');
+      const saveB = document.getElementById('sd2UniSaveBtn');
+      const unitW = document.getElementById('sd2UniUnitWrap');
+      const unitL = document.getElementById('sd2UniUnitLbl');
+      const seqW = document.getElementById('sd2UniSeqWrap');
+      const metaW = document.getElementById('sd2UniYearWrap');
+      const metaL = document.getElementById('sd2UniMetaLbl');
+      const seqMetaRow = document.getElementById('sd2UniSeqMetaRow');
+
+      if (iconEl) iconEl.textContent = prof.icon;
+      if (titleH) titleH.textContent = prof.title + ' • ' + trackLbl;
+      if (subH) subH.textContent = prof.subtitle;
+      if (saveB) saveB.textContent = prof.saveText;
+      document.getElementById('sd2UniLecWrap').style.display = prof.showLec ? '' : 'none';
+      document.getElementById('sd2UniFileWrap').style.display = prof.showFile ? '' : 'none';
+      document.getElementById('sd2UniKindBox').style.display = prof.showKind ? '' : 'none';
+      if (unitW) unitW.style.display = prof.showUnit ? '' : 'none';
+      if (unitL) unitL.textContent = prof.unitLabel;
+      unitInp.placeholder = prof.unitPh;
+      if (seqW) seqW.style.display = prof.showSeq ? '' : 'none';
+      if (metaW) metaW.style.display = prof.showMeta ? '' : 'none';
+      if (metaL) metaL.textContent = prof.metaLabel;
+      metaInp.placeholder = prof.metaPh;
+      titleInp.placeholder = prof.titlePh;
+      if (seqMetaRow) { seqMetaRow.style.display = (prof.showSeq || prof.showMeta) ? 'grid' : 'none'; seqMetaRow.style.gridTemplateColumns = (prof.showSeq && prof.showMeta) ? '1fr 1fr' : '1fr'; }
     }
 
     function setSrc(src) {
@@ -4435,7 +5240,7 @@
     }
 
     areaSel.addEventListener('change', syncAreaUi);
-    trackSel.addEventListener('change', function () { populateSubj(trackSel.value); });
+    trackSel.addEventListener('change', function () { populateSubj(trackSel.value); syncAreaUi(); });
     document.getElementById('sd2UniSrcPhone').addEventListener('click', function () { setSrc('phone'); });
     document.getElementById('sd2UniSrcDrive').addEventListener('click', function () { setSrc('drive'); });
 
@@ -4449,25 +5254,30 @@
 
     function applyUniSmartDetect(rawText, pdfBody, forceArea, pageTexts) {
       if (!rawText && !pdfBody) return;
-      const meta = autoDetectPaperMeta(rawText || '', trackSel.value, subjSel.value, pdfBody || '', pageTexts || []);
-      const combined = (rawText || '') + ' ' + (pdfBody || '');
+      const meta = smartDetectUniversal(rawText || '', {
+        currentArea: areaSel.value,
+        currentTrack: trackSel.value,
+        currentSubject: subjSel.value,
+        url: ytInp.value || '',
+        pdfBody: pdfBody || '',
+        pageTexts: pageTexts || [],
+        forceArea: !!forceArea,
+      });
       uniState.chapter = meta.chapter;
       uniState.category = meta.category;
-      // Auto-detect Area (Formula / Syllabus / Notes / Practice) for file uploads
-      if (forceArea && areaSel.value !== 'lecture') {
-        if (/\b(formula|formulas|formulae|cheat\s*sheet|shortcuts?|identities)\b/i.test(combined)) areaSel.value = 'formula';
-        else if (/\b(syllabus|curriculum|course\s*structure)\b/i.test(combined)) areaSel.value = 'syllabus';
-        else if (/\b(pyq|practice|mock|shift|previous\s*year|solved|solution|paper)\b/i.test(combined)) areaSel.value = 'practice';
-        else if (/\b(notes?|summary|revision|handout)\b/i.test(combined)) areaSel.value = 'notes';
-        syncAreaUi();
+      if (forceArea && meta.area && areaSel.value !== 'lecture') {
+        areaSel.value = meta.area;
       }
       trackSel.value = meta.track;
       populateSubj(meta.track, meta.subject);
+      syncAreaUi();
       kindSel.value = meta.kind;
-      if (areaSel.value !== 'lecture') {
+      if (areaSel.value !== 'lecture' && meta.year) {
         metaInp.value = meta.year;
       }
-      if (meta.chapter && meta.chapter !== 'Full Paper / Mixed') {
+      if (meta.unit) {
+        unitInp.value = meta.unit;
+      } else if (meta.chapter && meta.chapter !== 'Full Paper / Mixed') {
         const unitOnly = meta.track === 'bcom' && /^Unit [IVX]+(-[AB])?/.exec(meta.chapter);
         unitInp.value = unitOnly ? unitOnly[0] : meta.chapter;
       } else if (meta.details && !unitInp.value) {
@@ -4498,18 +5308,32 @@
       if (!parsed) return;
       clearTimeout(ytFetchTimer);
       ytFetchTimer = setTimeout(function () {
-        showUniBanner('🔍 Fetching YouTube lecture details...');
-        fetch('https://noembed.com/embed?url=' + encodeURIComponent(url))
-          .then(function (r) { return r.json(); })
+        const isPlaylistOnly = !!(parsed.list && !parsed.v);
+        showUniBanner(isPlaylistOnly ? '🎬 Fetching YouTube playlist details...' : '🔍 Fetching YouTube lecture details...');
+        const tryFetchMeta = function (endpoint) {
+          const ac = typeof AbortController === 'function' ? new AbortController() : null;
+          const tid = ac ? setTimeout(function () { try { ac.abort(); } catch (_) {} }, 7000) : null;
+          return fetch(endpoint, ac ? { signal: ac.signal } : undefined)
+            .then(function (r) { if (!r.ok) throw new Error('HTTP'); return r.json(); })
+            .finally(function () { if (tid) clearTimeout(tid); });
+        };
+        tryFetchMeta('https://www.youtube.com/oembed?url=' + encodeURIComponent(url) + '&format=json')
+          .catch(function () { return tryFetchMeta('https://noembed.com/embed?url=' + encodeURIComponent(url)); })
           .then(function (data) {
             if (data && data.title) {
               titleInp.value = data.title;
               if (data.author_name && !metaInp.value) metaInp.value = data.author_name;
               applyUniSmartDetect(data.title + ' ' + (data.author_name || ''), '', false);
+            } else {
+              showUniBanner(isPlaylistOnly
+                ? '🎬 Playlist link ready — type title below (e.g. Unit I Shares Playlist) for auto-classify.'
+                : '⚡ YouTube link ready — type or paste title below for Subject & Chapter auto-detect.');
             }
           })
           .catch(function () {
-            showUniBanner('⚡ YouTube link recognized — type or paste title below for Subject & Chapter auto-detect.');
+            showUniBanner(isPlaylistOnly
+              ? '🎬 Playlist link ready — type title below (e.g. Unit I Shares Playlist) for auto-classify.'
+              : '⚡ YouTube link ready — type or paste title below for Subject & Chapter auto-detect.');
           });
       }, 350);
     });
@@ -4624,6 +5448,7 @@
     uniState.chapter = '';
     uniState.category = '';
     document.getElementById('sd2UniErr').textContent = '';
+    const scopeR = document.getElementById('sd2UniScopeRow'); if (scopeR) scopeR.style.display = 'none';
     document.getElementById('sd2UniArea').value = area || 'lecture';
     document.getElementById('sd2UniTrack').value = track === 'ssc' ? 'ssc' : 'bcom';
     mod._populateSubj(track === 'ssc' ? 'ssc' : 'bcom', subject);
@@ -5119,7 +5944,8 @@
         if (act === 'lec' && b.lectures[idx]) {
           const lec = b.lectures[idx];
           const parsed = parseYouTubeUrl(lec.url || '');
-          if (parsed) openPlayer(parsed, lec.title);
+          if (parsed && parsed.list) openPlaylistModal(parsed, lec.title);
+          else if (parsed) openPlayer(parsed, lec.title);
           else if (lec.url) openLibraryItemInViewer(lec.url, lec.title);
         } else if (act === 'pyq' && b.pyqs[idx]) {
           const p = b.pyqs[idx];
@@ -5379,49 +6205,121 @@
     });
   }
 
+  function sleepMs(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
+  async function apiFetchWithRetry(path, method, body, maxAttempts) {
+    const tries = Number(maxAttempts) > 0 ? Number(maxAttempts) : 3;
+    let last = { ok: false, status: 0 };
+    for (let attempt = 1; attempt <= tries; attempt++) {
+      last = await apiFetch(path, method, body, 15000);
+      if (last && last.ok) return last;
+      // Do not retry permanent 4xx client errors (except 408/429)
+      if (last && last.status >= 400 && last.status < 500 && last.status !== 408 && last.status !== 429) {
+        return last;
+      }
+      if (attempt < tries) await sleepMs(attempt * 400);
+    }
+    return last;
+  }
+
   function queueUpload(path, item) {
-    return idb('outbox', 'readwrite', function (st) { return st.put({ path: path, item: item }, item.id); })
-      .then(flushOutbox)
+    return idb('outbox', 'readwrite', function (st) { return st.put({ path: path, item: item, retries: 0 }, item.id); })
+      .then(function () { return flushOutbox(true); })
       .catch(function () { toast('Could not queue this item. Please add it again.'); });
   }
 
   let outboxRun = Promise.resolve();
-  function flushOutbox() {
-    outboxRun = outboxRun.then(sendOutbox).catch(function () {
-      toast('Not synced to Riya yet. Will retry automatically.');
+  function flushOutbox(userInitiated) {
+    const showErr = userInitiated === true;
+    outboxRun = outboxRun.then(function () { return sendOutbox(showErr); }).catch(function () {
+      if (showErr) toast('Offline — saved locally & will sync to Riya automatically.');
     });
     return outboxRun;
   }
 
-  async function sendOutbox() {
-    if (!navigator.onLine || !isAbhishek()) return;
-    const jobs = await idb('outbox', 'readonly', function (st) { return st.getAll(); });
+  async function sendOutbox(userInitiated) {
+    if (!navigator.onLine || !isAbhishek()) {
+      if (userInitiated) throw new Error('offline');
+      return;
+    }
+    const keys = await idb('outbox', 'readonly', function (st) { return st.getAllKeys(); });
+    if (!keys || !keys.length) return;
     let failed = false;
-    for (const job of jobs) {
-      const it = job.item;
+    let syncedCount = 0;
+    for (const dbKey of keys) {
+      const job = await idb('outbox', 'readonly', function (st) { return st.get(dbKey); });
+      if (!job || !job.item || !job.item.id) {
+        await idb('outbox', 'readwrite', function (st) { return st.delete(dbKey); });
+        continue;
+      }
+      let path = job.path;
+      let it = job.item;
+
+      // Auto-heal legacy stuck /delete jobs from earlier versions into tombstone POSTs
+      if (path === '/v2/content/delete') {
+        path = '/v2/content';
+        it = { id: it.id, area: 'lecture', track: 'bcom', subject: '', unit: '', seq: 0, year: '', kind: 'paper', channel: '', details: DELETED_TOMBSTONE, title: DELETED_TOMBSTONE, url: '', paperUrl: '', solutionUrl: '', source: 'drive', addedAtMs: Date.now() };
+      } else if (path === '/v2/practice/delete') {
+        path = '/v2/practice';
+        it = { id: it.id, track: 'bcom', subject: 'General', year: '', kind: 'paper', details: DELETED_TOMBSTONE, title: DELETED_TOMBSTONE, paperUrl: '', solutionUrl: '', source: 'drive', addedAtMs: Date.now() };
+      }
+
       const refs = Array.from(new Set([it.url, it.paperUrl, it.solutionUrl].filter(function (u) {
         return String(u || '').indexOf('sdfile:') === 0;
       })));
       let ok = true;
+      let permanentFail = false;
+      let missingBlob = false;
       for (const ref of refs) {
         const id = ref.slice(7);
         const blob = await idb('files', 'readonly', function (st) { return st.get(id); });
-        if (!blob) { ok = false; break; }
+        if (!blob) { missingBlob = true; ok = false; break; }
         const parts = partCount(id);
         for (let n = 0; n < parts && ok; n++) {
           const piece = parts === 1 ? blob : blob.slice(n * PART_BYTES, (n + 1) * PART_BYTES);
-          if (parts > 1) toast('Uploading part ' + (n + 1) + ' of ' + parts + '...');
-          const up = await apiFetch('/v2/file?id=' + partId(id, n, parts), 'POST', await fileToBase64(piece));
-          if (!up || !up.ok) ok = false;
+          if (parts > 1 && userInitiated) toast('Uploading part ' + (n + 1) + ' of ' + parts + '...');
+          const up = await apiFetchWithRetry('/v2/file?id=' + partId(id, n, parts), 'POST', await fileToBase64(piece), 3);
+          if (!up || !up.ok) {
+            ok = false;
+            if (up && up.status >= 400 && up.status < 500 && up.status !== 408 && up.status !== 429) permanentFail = true;
+          }
         }
         if (!ok) break;
       }
-      if (ok) {
-        const res = await apiFetch(job.path, 'POST', it);
-        ok = !!(res && res.ok);
+      if (missingBlob) {
+        await idb('outbox', 'readwrite', function (st) { return st.delete(dbKey); });
+        continue;
       }
-      if (ok) await idb('outbox', 'readwrite', function (st) { return st.delete(it.id); });
-      else failed = true;
+      if (ok) {
+        const payload = path === '/v2/practice' && it.title !== DELETED_TOMBSTONE
+          ? Object.assign({}, it, { details: packPracticeDetails(it) })
+          : it;
+        const res = await apiFetchWithRetry(path, 'POST', payload, 3);
+        ok = !!(res && res.ok);
+        if (!ok && res && res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) {
+          permanentFail = true;
+        }
+      }
+      if (ok) {
+        await idb('outbox', 'readwrite', function (st) { return st.delete(dbKey); });
+        syncedCount++;
+      } else {
+        const nextRetries = (Number(job.retries) || 0) + 1;
+        if (permanentFail || nextRetries >= 15) {
+          await idb('outbox', 'readwrite', function (st) { return st.delete(dbKey); });
+        } else {
+          await idb('outbox', 'readwrite', function (st) { return st.put(Object.assign({}, job, { retries: nextRetries }), dbKey); });
+          failed = true;
+        }
+      }
+    }
+    if (syncedCount > 0) {
+      toast('Synced to Riya ✓');
+      loadServerContent();
+      loadPracticeData();
+      fetchSharedSummary();
     }
     if (failed) throw new Error('pending');
   }
@@ -6066,6 +6964,15 @@
     renderRadar: renderDynamicPyqRadar,
     syncSmartButtons: syncUniversalAddButtons,
     setMuted: applyUnifiedMuteState,
+    recordPlaylistProgress: recordPlaylistProgress,
+    getPlaylistStats: getPlaylistStats,
+    packPracticeDetails: packPracticeDetails,
+    unpackPracticeItem: unpackPracticeItem,
+    openPlaylistModal: openPlaylistModal,
+    parseYoutubePlaylistXml: parseYoutubePlaylistXml,
+    smartDetectUniversal: smartDetectUniversal,
+    AREA_UI_PROFILES: AREA_UI_PROFILES,
+    openUniversalAddModal: openUniversalAddModal,
   };
 
   // ==================== BOOTSTRAP ====================
@@ -6093,23 +7000,36 @@
 
     ['incomingCallModal', 'voiceCallOverlay', 'sdCompulsoryUpdateModal', 'lockOverlay', 'pinLockModal'].forEach(watchOverlayForAutoPause);
 
-    sendPresenceHeartbeat();
-    fetchSharedSummary();
-    setInterval(function () { if (!document.hidden) sendPresenceHeartbeat(); }, 45000);
-    setInterval(function () { if (!document.hidden) flushAllSync(); }, 25000);
-    migrateOldPhoneItems().catch(function () {}).then(flushOutbox);
-    setInterval(function () { if (!document.hidden && !isFullscreen) flushOutbox(); }, 60000);
-    window.addEventListener('online', flushOutbox);
-    setInterval(function () { if (!isFullscreen && !document.hidden) loadServerContent(); }, 60000);
-    setInterval(function () { if (!isFullscreen && !document.hidden) loadPracticeData(); }, 60000);
-    setInterval(function () { if (!isFullscreen && !document.hidden) fetchSharedSummary(); }, 60000);
-    setInterval(function () { if (!isFullscreen && !document.hidden) refreshWatchBadges(); }, 25000);
-
-    window.addEventListener('online', function () {
+    function triggerFullRealtimeSync() {
+      if (!navigator.onLine) return;
+      flushOutbox(false);
       flushAllSync();
       sendPresenceHeartbeat();
+      loadServerContent();
       loadPracticeData();
+      fetchSharedSummary();
+    }
+    window.__sd2RealtimeSync = triggerFullRealtimeSync;
+
+    sendPresenceHeartbeat();
+    fetchSharedSummary();
+    migrateOldPhoneItems().catch(function () {}).then(function () { flushOutbox(false); });
+
+    // Real-Time Sync Engine (5-10s adaptive foreground cadence, auto-paused when hidden/fullscreen)
+    setInterval(function () { if (!document.hidden) sendPresenceHeartbeat(); }, 10000);
+    setInterval(function () { if (!document.hidden) flushAllSync(); }, 5000);
+    setInterval(function () { if (!document.hidden && !isFullscreen) flushOutbox(false); }, 8000);
+    setInterval(function () { if (!isFullscreen && !document.hidden) loadServerContent(); }, 6000);
+    setInterval(function () { if (!isFullscreen && !document.hidden) loadPracticeData(); }, 6000);
+    setInterval(function () { if (!isFullscreen && !document.hidden) fetchSharedSummary(); }, 5000);
+    setInterval(function () { if (!isFullscreen && !document.hidden) refreshWatchBadges(); }, 12000);
+
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) triggerFullRealtimeSync();
     });
+    window.addEventListener('focus', triggerFullRealtimeSync);
+    window.addEventListener('pageshow', triggerFullRealtimeSync);
+    window.addEventListener('online', triggerFullRealtimeSync);
     reportHealthyBoot();
   }
 
