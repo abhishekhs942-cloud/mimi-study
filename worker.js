@@ -267,12 +267,21 @@ export default {
         const reqChan = (url.searchParams.get("channel") || "prod").toLowerCase();
         // Riya is always locked to prod channel so test builds can never touch her phone
         const channel = (DISPLAY_NAME[user.uid] === "Abhishek" && reqChan === "test") ? "test" : "prod";
-        const manifest = await rtdbRequest(googleAccessToken, `/v2/ota/channels/${channel}`, "GET");
+        const rawManifest = await rtdbRequest(googleAccessToken, `/v2/ota/channels/${channel}`, "GET");
+        let manifest = { bundleVersion: 0, notes: "", files: {} };
+        if (rawManifest && typeof rawManifest === "object") {
+          const decodedFiles = {};
+          const rf = rawManifest.files && typeof rawManifest.files === "object" ? rawManifest.files : {};
+          for (const [k, v] of Object.entries(rf)) {
+            decodedFiles[String(k).replace(/__DOT__/g, ".")] = v;
+          }
+          manifest = { ...rawManifest, files: decodedFiles };
+        }
         return jsonResponse({
           ok: true,
           serverTimeMs: now,
           channel,
-          manifest: manifest && typeof manifest === "object" ? manifest : { bundleVersion: 0, notes: "", files: {} },
+          manifest,
         });
       }
 
@@ -283,16 +292,26 @@ export default {
         const body = await readJsonBody(req);
         const channel = body.channel === "prod" ? "prod" : "test";
         const bundleVersion = Math.max(1, Math.round(Number(body.bundleVersion) || 0));
-        const files = body.files && typeof body.files === "object" ? body.files : {};
+        const rawFiles = body.files && typeof body.files === "object" ? body.files : {};
+        // Firebase RTDB forbids "." in object keys — encode "." as "__DOT__" on write, decode on read
+        const encodedFiles = {};
+        for (const [k, v] of Object.entries(rawFiles)) {
+          encodedFiles[String(k).replace(/\./g, "__DOT__")] = v;
+        }
         const manifest = {
           bundleVersion,
           notes: String(body.notes || "").slice(0, 300),
-          files,
+          files: encodedFiles,
           publishedBy: "Abhishek",
           updatedAtMs: now,
         };
         await rtdbRequest(googleAccessToken, `/v2/ota/channels/${channel}`, "PUT", manifest);
-        return jsonResponse({ ok: true, serverTimeMs: now, channel, manifest });
+        return jsonResponse({
+          ok: true,
+          serverTimeMs: now,
+          channel,
+          manifest: { ...manifest, files: rawFiles },
+        });
       }
 
       // Phone files: body is a JSON string of base64, passed to RTDB unchanged.
