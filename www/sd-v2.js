@@ -583,6 +583,19 @@
 
   function enterLandscapeFullscreen() {
     if (!isDockOpen || !dockEl) return;
+    // On native APK, request native fullscreen on the player iframe first so YouTube
+    // shows its full Settings/CC/Quality controls identically to YouTube's own button.
+    if (window.StudyDuoNative && typeof window.StudyDuoNative.setLandscape === 'function') {
+      try {
+        window.StudyDuoNative.setLandscape(true);
+        const target = frameEl || dockEl;
+        if (target && target.requestFullscreen) {
+          target.requestFullscreen().catch(function () {});
+        } else if (target && target.webkitRequestFullscreen) {
+          target.webkitRequestFullscreen();
+        }
+      } catch (_) {}
+    }
     isFullscreen = true;
     nativeFsEntered = false;
     dockEl.classList.add('sd2-fullscreen');
@@ -591,7 +604,6 @@
     syncLandscapeRotation();
     try {
       if (window.StudyDuoNative && typeof window.StudyDuoNative.setLandscape === 'function') {
-        window.StudyDuoNative.setLandscape(true);
         setTimeout(syncLandscapeRotation, 180);
       }
       const capSO = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ScreenOrientation;
