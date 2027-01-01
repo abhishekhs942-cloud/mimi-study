@@ -12,6 +12,102 @@
 (function () {
   'use strict';
 
+  // ==================== v20270118 UNIFIED SOUND + MIMI CAT MUTE CONTROLLER ====================
+  const SD2_MUTE_KEY = 'sd2_sfx_muted_v1';
+  let sd2AudioMuted = false;
+  try { sd2AudioMuted = localStorage.getItem(SD2_MUTE_KEY) === '1'; } catch (_) {}
+  const sd2TrackedAudioCtxs = [];
+
+  (function installCatAndSfxAudioGuard() {
+    try {
+      const OrigAC = window.AudioContext || window.webkitAudioContext;
+      if (typeof OrigAC === 'function' && !OrigAC.__sd2Wrapped) {
+        const origResume = OrigAC.prototype && OrigAC.prototype.resume;
+        if (origResume && !origResume.__sd2Wrapped) {
+          OrigAC.prototype.resume = function () {
+            if (sd2AudioMuted) return Promise.resolve();
+            return origResume.apply(this, arguments);
+          };
+          OrigAC.prototype.resume.__sd2Wrapped = true;
+        }
+        const origOscStart = window.OscillatorNode && window.OscillatorNode.prototype && window.OscillatorNode.prototype.start;
+        if (origOscStart && !origOscStart.__sd2Wrapped) {
+          window.OscillatorNode.prototype.start = function () {
+            if (sd2AudioMuted) {
+              try { this.disconnect(); } catch (_) {}
+              return;
+            }
+            return origOscStart.apply(this, arguments);
+          };
+          window.OscillatorNode.prototype.start.__sd2Wrapped = true;
+        }
+        const origBufStart = window.AudioBufferSourceNode && window.AudioBufferSourceNode.prototype && window.AudioBufferSourceNode.prototype.start;
+        if (origBufStart && !origBufStart.__sd2Wrapped) {
+          window.AudioBufferSourceNode.prototype.start = function () {
+            if (sd2AudioMuted) {
+              try { this.disconnect(); } catch (_) {}
+              return;
+            }
+            return origBufStart.apply(this, arguments);
+          };
+          window.AudioBufferSourceNode.prototype.start.__sd2Wrapped = true;
+        }
+        const WrappedAC = function () {
+          const ctx = new OrigAC();
+          sd2TrackedAudioCtxs.push(ctx);
+          if (sd2AudioMuted && typeof ctx.suspend === 'function') {
+            try { ctx.suspend(); } catch (_) {}
+          }
+          return ctx;
+        };
+        WrappedAC.prototype = OrigAC.prototype;
+        WrappedAC.__sd2Wrapped = true;
+        if (window.AudioContext) window.AudioContext = WrappedAC;
+        if (window.webkitAudioContext) window.webkitAudioContext = WrappedAC;
+      }
+    } catch (_) {}
+  })();
+
+  function applyUnifiedMuteState(muted) {
+    sd2AudioMuted = !!muted;
+    try { localStorage.setItem(SD2_MUTE_KEY, sd2AudioMuted ? '1' : '0'); } catch (_) {}
+    sd2TrackedAudioCtxs.forEach(function (ctx) {
+      try {
+        if (sd2AudioMuted && typeof ctx.suspend === 'function') ctx.suspend();
+        else if (!sd2AudioMuted && typeof ctx.resume === 'function') ctx.resume();
+      } catch (_) {}
+    });
+    const btn = document.getElementById('muteSfxBtn');
+    if (btn) {
+      btn.setAttribute('aria-pressed', sd2AudioMuted ? 'true' : 'false');
+      btn.title = sd2AudioMuted ? 'Unmute Sound & Mimi' : 'Mute Sound & Mimi';
+      btn.innerHTML = sd2AudioMuted
+        ? '<i data-lucide="volume-x" class="w-4 h-4 text-rose-400"></i>'
+        : '<i data-lucide="volume-2" class="w-4 h-4"></i>';
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        try { window.lucide.createIcons(); } catch (_) {}
+      }
+    }
+  }
+
+  function bindUnifiedMuteButton() {
+    const btn = document.getElementById('muteSfxBtn');
+    if (!btn || btn.dataset.sd2MuteBound === '1') return;
+    btn.dataset.sd2MuteBound = '1';
+    if (sd2AudioMuted) {
+      // Sync index.html's internal sfxMuted if previously muted
+      setTimeout(function () { applyUnifiedMuteState(true); }, 60);
+    }
+    btn.addEventListener('click', function () {
+      // Run right after index.html's own click handler toggles the icon
+      setTimeout(function () {
+        const iconMuted = btn.innerHTML.indexOf('volume-x') !== -1;
+        const nextState = iconMuted ? true : !sd2AudioMuted;
+        applyUnifiedMuteState(nextState);
+      }, 0);
+    });
+  }
+
   const WORKER_ORIGIN = 'https://nameless-grass-57d2.abhishekhs445.workers.dev';
   const LEGACY_KEY = 'sd_ar_2026_9f4c8e2b7a1d603e5c9b4a2f8d1e7c3a';
   const STORE_KEY = 'studyduo_couple_world_v2';
@@ -1704,6 +1800,13 @@
         const mode = bmode.dataset.bmode;
         const kind = mode === 'radar' ? 'pyq' : (mode === 'pdfs' || mode === 'practice' ? 'pdf' : 'tab');
         enqueueEvent(kind, 'B.Com', 'Opened B.Com ' + mode);
+        if (mode === 'radar') setTimeout(renderDynamicPyqRadar, 40);
+        setTimeout(syncUniversalAddButtons, 50);
+        return;
+      }
+      const sscPill = e.target && e.target.closest ? e.target.closest('.ssc-subj-pill') : null;
+      if (sscPill) {
+        setTimeout(syncUniversalAddButtons, 40);
       }
     }, true);
   }
@@ -3479,6 +3582,8 @@
 
     renderPracticeCards();
     renderAddedLecturesIntoDom();
+    syncUniversalAddButtons();
+    renderDynamicPyqRadar();
   }
 
   function renderPracticeCards() {
@@ -3487,6 +3592,7 @@
     if (!container) return;
     bindHubEvents(container);
     renderHierarchicalHub('bcom', container);
+    if (typeof renderDynamicPyqRadar === 'function') renderDynamicPyqRadar();
   }
 
   function setupBcomPhase4() {
@@ -4136,12 +4242,15 @@
         });
       }
 
-      // 3. Area-Specific Files (Syllabus / PYQs / Notes) rendered natively inside their exact panels
+      // 3. Area-Specific Files (Syllabus / PYQs / Notes / Formulas) rendered natively inside their exact panels
       [
         { area: 'syllabus', panelId: 'bcom-panel-syllabus', track: 'bcom' },
-        { area: 'pyq', panelId: 'pyqRadarList', track: 'bcom' },
         { area: 'notes', panelId: 'bcom-panel-pdfs', track: 'bcom' },
         { area: 'formula', panelId: 'bcom-panel-pdfs', track: 'bcom' },
+        { area: 'syllabus', panelId: 'ssc-panel-syllabus', track: 'ssc' },
+        { area: 'notes', panelId: 'sscNotesGrid', track: 'ssc' },
+        { area: 'pyq', panelId: 'sscPyqGrid', track: 'ssc' },
+        { area: 'formula', panelId: 'sscFormulaGrid', track: 'ssc' },
         { area: 'formula', panelId: 'sd2SscFormulaList', track: 'ssc' },
         { area: 'syllabus', panelId: 'sd2SscFormulaList', track: 'ssc' },
         { area: 'pyq', panelId: 'sd2SscFormulaList', track: 'ssc' },
@@ -4163,6 +4272,22 @@
         });
       });
 
+      // Also mirror all SSC added files (syllabus/notes/pyq/formula) into #sscFilesGrid
+      const sscFilesGrid = document.getElementById('sscFilesGrid');
+      if (sscFilesGrid) {
+        sscFilesGrid.querySelectorAll('[data-sd2-area="ssc-all-files"]').forEach(function (n) { n.remove(); });
+        const sscAllFiles = all.filter(function (it) {
+          return it.track === 'ssc' && it.area !== 'lecture' &&
+            (!it.subject || activeSscPracticeSub === 'All' || it.subject === activeSscPracticeSub);
+        });
+        sscAllFiles.forEach(function (it) {
+          const card = buildNativeFileCard(it);
+          card.dataset.sd2Area = 'ssc-all-files';
+          sscFilesGrid.appendChild(card);
+        });
+      }
+
+      if (typeof renderDynamicPyqRadar === 'function') renderDynamicPyqRadar();
       refreshWatchBadges();
     } finally {
       injectingNative = false;
@@ -4519,9 +4644,63 @@
     if (mod) mod.classList.remove('sd2-show');
   }
 
+  function getActiveSscSubject() {
+    const activePill = document.querySelector('#sscSubjectPills .ssc-subj-pill.rbx-btn-blue, #sscSubjectPills .ssc-subj-pill.active, .ssc-subj-pill.rbx-btn-blue');
+    if (activePill && activePill.dataset && activePill.dataset.subj) {
+      return activePill.dataset.subj;
+    }
+    return activeSscPracticeSub || 'All';
+  }
+
+  function getActiveBcomSubjectObj() {
+    return BCOM_SUBJECTS.find(function (s) { return s.id === activeBcomSubjectId; }) || BCOM_SUBJECTS[0];
+  }
+
+  function ensureSmartDetectBar(container, barId, isAbhi, config) {
+    if (!container) return;
+    let bar = document.getElementById(barId);
+    if (!isAbhi) {
+      if (bar) bar.remove();
+      return;
+    }
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = barId;
+      bar.className = 'sd2-smart-bar';
+      if (config.position === 'bottom') {
+        container.appendChild(bar);
+      } else {
+        container.insertBefore(bar, container.firstChild);
+      }
+    }
+    bar.innerHTML =
+      '<div class="sd2-smart-bar-info">' +
+      '  <span class="sd2-smart-bar-title">' + escapeHtml(config.title) + '</span>' +
+      (config.subtitle ? '  <span class="sd2-smart-bar-sub">' + escapeHtml(config.subtitle) + '</span>' : '') +
+      '</div>' +
+      '<div class="sd2-smart-bar-btns">' +
+      '  <button type="button" class="sd2-smart-btn" data-sd2-smart-trigger="1">' + escapeHtml(config.btnText) + '</button>' +
+      '</div>';
+    const trig = bar.querySelector('[data-sd2-smart-trigger="1"]');
+    if (trig) {
+      trig.onclick = function () {
+        if (config.mode === 'paper') {
+          openAddPaperModal(config.track, config.subject, config.kind || 'pyq', config.category || 'paper');
+        } else {
+          openUniversalAddModal(config.area || 'lecture', config.track, config.subject);
+        }
+      };
+    }
+  }
+
   function syncUniversalAddButtons() {
     const isAbhi = isAbhishek();
-    // 1. SSC "+ Add Lecture / File" button next to SSC Practice bar
+    const sscSub = getActiveSscSubject();
+    const sscTargetSub = sscSub === 'All' ? 'Maths' : sscSub;
+    const bcomSubObj = getActiveBcomSubjectObj();
+    const bcomSubName = bcomSubObj ? bcomSubObj.name : 'Corporate Accounting';
+
+    // 1. SSC Top Practice bar buttons
     const sscBar = document.getElementById('sd2SscPracticeBar');
     if (sscBar && sscBar.firstElementChild) {
       let btn = document.getElementById('sd2SscAddLecBtn');
@@ -4531,16 +4710,104 @@
         btn.id = 'sd2SscAddLecBtn';
         btn.className = 'sd2-add-btn';
         btn.style.background = 'linear-gradient(135deg, #2563eb, #1d4ed8)';
-        btn.textContent = '+ Add Lecture / File';
+        btn.textContent = '⚡ Smart Detect (Lecture/File)';
         btn.addEventListener('click', function () {
-          openUniversalAddModal('lecture', 'ssc', activeSscPracticeSub === 'All' ? 'Maths' : activeSscPracticeSub);
+          const cur = getActiveSscSubject();
+          openUniversalAddModal('lecture', 'ssc', cur === 'All' ? 'Maths' : cur);
         });
         sscBar.firstElementChild.appendChild(btn);
       } else if (!isAbhi && btn) {
         btn.remove();
       }
+      let sfBtn = document.getElementById('sd2SscAddFormulaBtn');
+      if (isAbhi && !sfBtn) {
+        sfBtn = document.createElement('button');
+        sfBtn.type = 'button';
+        sfBtn.id = 'sd2SscAddFormulaBtn';
+        sfBtn.className = 'sd2-add-btn';
+        sfBtn.style.background = 'linear-gradient(135deg, #7c3aed, #6d28d9)';
+        sfBtn.textContent = '+ Add Formula';
+        sfBtn.addEventListener('click', function () {
+          const cur = getActiveSscSubject();
+          openUniversalAddModal('formula', 'ssc', cur === 'All' ? 'Maths' : cur);
+        });
+        sscBar.firstElementChild.appendChild(sfBtn);
+      } else if (!isAbhi && sfBtn) {
+        sfBtn.remove();
+      }
     }
-    // 2. B.Com "+ Add Lecture / File" button inside B.Com Subject bar
+
+    // 2. SSC Smart Detect Bars in EVERY section (Lectures Top + Bottom for All & each Subject, Syllabus, Notes, Files, PYQs, Formulas)
+    const sscLecPanel = document.getElementById('ssc-panel-lectures');
+    if (sscLecPanel) {
+      ensureSmartDetectBar(sscLecPanel, 'sd2SmartSscLecTop', isAbhi, {
+        title: 'SSC Lectures (' + sscSub + ')',
+        subtitle: 'Auto-detects subject, chapter & sequence',
+        btnText: '⚡ Smart Detect • Add Lecture',
+        area: 'lecture',
+        track: 'ssc',
+        subject: sscTargetSub,
+        position: 'top',
+      });
+      ensureSmartDetectBar(sscLecPanel, 'sd2SmartSscLecBot', isAbhi, {
+        title: 'Add to ' + sscSub + ' Lectures',
+        subtitle: 'Paste YouTube link or upload file with Smart Detect',
+        btnText: '⚡ + Smart Detect Lecture',
+        area: 'lecture',
+        track: 'ssc',
+        subject: sscTargetSub,
+        position: 'bottom',
+      });
+    }
+    ensureSmartDetectBar(document.getElementById('ssc-panel-syllabus'), 'sd2SmartSscSyl', isAbhi, {
+      title: 'SSC Syllabus (' + sscSub + ')',
+      subtitle: 'Upload PDF/Image with Smart Detect',
+      btnText: '⚡ Smart Detect • Add Syllabus',
+      area: 'syllabus',
+      track: 'ssc',
+      subject: sscTargetSub,
+      position: 'top',
+    });
+    ensureSmartDetectBar(document.getElementById('ssc-panel-notes'), 'sd2SmartSscNotes', isAbhi, {
+      title: 'SSC Notes (' + sscSub + ')',
+      subtitle: 'Auto-files notes to subject & chapter',
+      btnText: '⚡ Smart Detect • Add Notes',
+      area: 'notes',
+      track: 'ssc',
+      subject: sscTargetSub,
+      position: 'top',
+    });
+    ensureSmartDetectBar(document.getElementById('ssc-panel-files'), 'sd2SmartSscFiles', isAbhi, {
+      title: 'SSC Files (' + sscSub + ')',
+      subtitle: 'Smart Detect auto-routes PDFs, PYQs & notes',
+      btnText: '⚡ Smart Detect • Add File',
+      area: 'notes',
+      track: 'ssc',
+      subject: sscTargetSub,
+      position: 'top',
+    });
+    ensureSmartDetectBar(document.getElementById('ssc-panel-pyqs'), 'sd2SmartSscPyqs', isAbhi, {
+      title: 'SSC PYQs (' + sscSub + ')',
+      subtitle: 'Auto-detects year, shift, subject & splits papers',
+      btnText: '⚡ Smart Detect • Add SSC PYQ',
+      mode: 'paper',
+      kind: 'pyq',
+      category: 'paper',
+      track: 'ssc',
+      subject: sscTargetSub,
+      position: 'top',
+    });
+    ensureSmartDetectBar(document.getElementById('ssc-panel-formulas'), 'sd2SmartSscFormulas', isAbhi, {
+      title: 'SSC Formulas (' + sscSub + ')',
+      subtitle: 'Add formula sheet with Smart Detect',
+      btnText: '⚡ Smart Detect • Add Formula',
+      area: 'formula',
+      track: 'ssc',
+      subject: sscTargetSub,
+      position: 'top',
+    });
+
+    // 3. B.Com General Top Smart Detect Bar (inside B.Com Subject Bar)
     const bcomBar = document.getElementById('sd2BcomSubjectBar');
     if (bcomBar && bcomBar.firstElementChild) {
       let wrap = document.getElementById('sd2BcomHeadRow');
@@ -4560,7 +4827,7 @@
         btn.id = 'sd2BcomAddLecBtn';
         btn.className = 'sd2-add-btn';
         btn.style.background = 'linear-gradient(135deg, #2563eb, #1d4ed8)';
-        btn.textContent = '+ Add Lecture / File';
+        btn.textContent = '⚡ Smart Detect (B.Com)';
         btn.addEventListener('click', function () {
           openUniversalAddModal('lecture', 'bcom', activeBcomSubjectId);
         });
@@ -4584,25 +4851,285 @@
         fBtn.remove();
       }
     }
-    if (sscBar && sscBar.firstElementChild) {
-      let sfBtn = document.getElementById('sd2SscAddFormulaBtn');
-      if (isAbhi && !sfBtn) {
-        sfBtn = document.createElement('button');
-        sfBtn.type = 'button';
-        sfBtn.id = 'sd2SscAddFormulaBtn';
-        sfBtn.className = 'sd2-add-btn';
-        sfBtn.style.background = 'linear-gradient(135deg, #7c3aed, #6d28d9)';
-        sfBtn.textContent = '+ Add Formula';
-        sfBtn.addEventListener('click', function () {
-          sscPracticeOpen = true;
-          const body = document.getElementById('sd2SscPracBody');
-          if (body) body.style.display = '';
-          openUniversalAddModal('formula', 'ssc', activeSscPracticeSub === 'All' ? 'Maths' : activeSscPracticeSub);
-        });
-        sscBar.firstElementChild.appendChild(sfBtn);
-      } else if (!isAbhi && sfBtn) {
-        sfBtn.remove();
+
+    // 4. B.Com Per-Subject Smart Detect Bars (Lectures Top+Bottom, Syllabus, PYQ Radar, PDFs/Files, Practice)
+    const bcomVidPanel = document.getElementById('bcom-panel-videos');
+    if (bcomVidPanel) {
+      ensureSmartDetectBar(bcomVidPanel, 'sd2SmartBcomLecTop', isAbhi, {
+        title: bcomSubName + ' • Lectures',
+        subtitle: 'Auto-links new lectures to PYQ Radar',
+        btnText: '⚡ Smart Detect • Add Lecture',
+        area: 'lecture',
+        track: 'bcom',
+        subject: activeBcomSubjectId,
+        position: 'top',
+      });
+      ensureSmartDetectBar(bcomVidPanel, 'sd2SmartBcomLecBot', isAbhi, {
+        title: 'Add Lecture to ' + bcomSubName,
+        subtitle: 'Smart Detect sets Unit, Sequence & PYQ Radar link',
+        btnText: '⚡ + Smart Detect Lecture',
+        area: 'lecture',
+        track: 'bcom',
+        subject: activeBcomSubjectId,
+        position: 'bottom',
+      });
+    }
+    ensureSmartDetectBar(document.getElementById('bcom-panel-syllabus'), 'sd2SmartBcomSyl', isAbhi, {
+      title: bcomSubName + ' • Syllabus',
+      subtitle: 'Upload subject syllabus with Smart Detect',
+      btnText: '⚡ Smart Detect • Add Syllabus',
+      area: 'syllabus',
+      track: 'bcom',
+      subject: activeBcomSubjectId,
+      position: 'top',
+    });
+    ensureSmartDetectBar(document.getElementById('bcom-panel-radar'), 'sd2SmartBcomRadar', isAbhi, {
+      title: bcomSubName + ' • PYQ Radar',
+      subtitle: 'Add PYQ / Lecture / File — Radar updates live',
+      btnText: '⚡ Smart Detect • Add PYQ',
+      mode: 'paper',
+      kind: 'pyq',
+      category: 'paper',
+      track: 'bcom',
+      subject: activeBcomSubjectId,
+      position: 'top',
+    });
+    ensureSmartDetectBar(document.getElementById('bcom-panel-pdfs'), 'sd2SmartBcomPdfs', isAbhi, {
+      title: bcomSubName + ' • PDFs & Files',
+      subtitle: 'Auto-detects subject, year & links to PYQ Radar',
+      btnText: '⚡ Smart Detect • Add File',
+      area: 'notes',
+      track: 'bcom',
+      subject: activeBcomSubjectId,
+      position: 'top',
+    });
+  }
+
+  // ==================== v20270118 LIVE DYNAMIC PYQ + LECTURE + FILE RADAR ====================
+  const CORP_RADAR_BASE = [
+    { rank: 1, title: 'Issue of Shares (Pro-Rata, Forfeiture & Re-issue)', unit: 'Unit I', freq: '10 / 10 papers (Every Year)', prob: 99, color: '#F43F5E', marks: '12M Guaranteed', kw: ['share', 'pro-rata', 'prorata', 'forfeiture', 'reissue', 're-issue', 'unit i', 'unit 1'] },
+    { rank: 2, title: 'Valuation of Goodwill & Shares', unit: 'Unit III', freq: '7 / 10 papers (Incl. 2026 Major & DSC)', prob: 85, color: '#F59E0B', marks: '6M / 12M High', kw: ['goodwill', 'valuation', 'super profit', 'capitalisation', 'unit iii', 'unit 3'] },
+    { rank: 3, title: 'Holding Companies: Consolidated Balance Sheet (AS-21)', unit: 'Unit V', freq: '4 / 6 Hons/Major (Incl. 2026 Major Q5)', prob: 80, color: '#EC4899', marks: '12M Major', kw: ['holding', 'consolidated', 'as-21', 'as 21', 'subsidiary', 'minority', 'unit v', 'unit 5'] },
+    { rank: 4, title: 'Internal Reconstruction (Capital Reduction)', unit: 'Unit IV-A', freq: '4 / 10 papers (2026 Major, 2024 Prog, 2021 Hons)', prob: 75, color: '#8B5CF6', marks: '12M / 6M High', kw: ['reconstruction', 'capital reduction', 'internal', 'unit iv-a', 'unit 4a'] },
+    { rank: 5, title: 'Buyback & Redemption of Preference Shares', unit: 'Unit I', freq: '4 / 10 papers (Incl. 2026 Major Q2e)', prob: 65, color: '#10B981', marks: '6M / 12M', kw: ['buyback', 'buy-back', 'redemption', 'preference', 'bonus', 'debenture'] },
+    { rank: 6, title: 'Company Final Accounts (Schedule III)', unit: 'Unit II', freq: '3 / 10 full sums (2026 DSC Q5) + 6M Proforma', prob: 60, color: '#3B82F6', marks: '12M DSC / 6M', kw: ['final account', 'schedule iii', 'schedule 3', 'balance sheet', 'proforma', 'unit ii', 'unit 2'] },
+    { rank: 7, title: 'Amalgamation of Companies (AS-14)', unit: 'Unit IV-B', freq: '2 / 10 full sums + heavy 6M theory', prob: 55, color: '#A855F7', marks: '12M / 6M Theory', kw: ['amalgamation', 'absorption', 'as-14', 'as 14', 'purchase consideration', 'unit iv-b', 'unit 4b'] },
+  ];
+
+  function normalizeRadarTopicKey(item) {
+    const raw = String((item && (item.unit || item.chapter || item.title)) || 'General').trim();
+    const mUnit = raw.match(/unit\s*[-:]?\s*(i{1,3}|iv(?:\s*[-a-b]*)?|v|[1-5](?:\s*[-a-b]*)?)/i);
+    if (mUnit) return 'Unit ' + mUnit[1].toUpperCase().replace(/\s+/g, '');
+    return raw.slice(0, 42) || 'General';
+  }
+
+  function matchCorpRadarSlot(item) {
+    const hay = [item.unit, item.chapter, item.title, item.meta, item.channel].filter(Boolean).join(' ').toLowerCase();
+    let bestIdx = -1;
+    let bestScore = 0;
+    for (let i = 0; i < CORP_RADAR_BASE.length; i++) {
+      let score = 0;
+      const kws = CORP_RADAR_BASE[i].kw;
+      for (let k = 0; k < kws.length; k++) {
+        if (hay.indexOf(kws[k]) !== -1) score += (kws[k].indexOf('unit') === 0 ? 2 : 4);
       }
+      if (score > bestScore) {
+        bestScore = score;
+        bestIdx = i;
+      }
+    }
+    return bestScore >= 2 ? bestIdx : -1;
+  }
+
+  function renderDynamicPyqRadar() {
+    const listEl = document.getElementById('pyqRadarList');
+    if (!listEl) return;
+
+    const subObj = getActiveBcomSubjectObj();
+    const subId = subObj ? subObj.id : 'corp';
+    const subName = subObj ? subObj.name : 'Corporate Accounting';
+
+    const allAdded = getAllAddedContent().filter(function (it) {
+      return it.track === 'bcom' && it.subject === subId;
+    });
+    const allPapers = getAllPracticePapers().filter(function (p) {
+      return p.track === 'bcom' && p.subject === subId;
+    });
+
+    const addedLectures = allAdded.filter(function (it) { return it.area === 'lecture'; });
+    const addedFiles = allAdded.filter(function (it) { return it.area !== 'lecture'; });
+
+    // Build unified Radar entries
+    const buckets = [];
+    if (subId === 'corp') {
+      CORP_RADAR_BASE.forEach(function (b) {
+        buckets.push({
+          rank: b.rank,
+          title: b.title,
+          unit: b.unit,
+          freq: b.freq,
+          prob: b.prob,
+          color: b.color,
+          marks: b.marks,
+          lectures: [],
+          pyqs: [],
+          files: [],
+        });
+      });
+    }
+
+    const customMap = {};
+    function getOrCreateCustomBucket(key, sampleItem) {
+      const norm = key.toLowerCase();
+      if (!customMap[norm]) {
+        const b = {
+          rank: buckets.length + 1,
+          title: (sampleItem && (sampleItem.chapter || sampleItem.unit || sampleItem.title)) || key,
+          unit: (sampleItem && sampleItem.unit) || key,
+          freq: 'Live from your added Lectures, PYQs & Files',
+          prob: 50,
+          color: '#38bdf8',
+          marks: 'Live Radar',
+          lectures: [],
+          pyqs: [],
+          files: [],
+          isDynamic: true,
+        };
+        customMap[norm] = b;
+        buckets.push(b);
+      }
+      return customMap[norm];
+    }
+
+    // 1. Index every added Lecture into Radar
+    addedLectures.forEach(function (lec) {
+      const idx = subId === 'corp' ? matchCorpRadarSlot(lec) : -1;
+      const target = idx >= 0 ? buckets[idx] : getOrCreateCustomBucket(normalizeRadarTopicKey(lec), lec);
+      target.lectures.push(lec);
+    });
+
+    // 2. Index every Practice Paper / PYQ into Radar
+    allPapers.forEach(function (p) {
+      const idx = subId === 'corp' ? matchCorpRadarSlot(p) : -1;
+      const target = idx >= 0 ? buckets[idx] : getOrCreateCustomBucket(normalizeRadarTopicKey(p), p);
+      target.pyqs.push(p);
+    });
+
+    // 3. Index every added File / Note / Syllabus / PYQ file into Radar
+    addedFiles.forEach(function (f) {
+      const idx = subId === 'corp' ? matchCorpRadarSlot(f) : -1;
+      const target = idx >= 0 ? buckets[idx] : getOrCreateCustomBucket(normalizeRadarTopicKey(f), f);
+      if (f.area === 'pyq') target.pyqs.push(f);
+      else target.files.push(f);
+    });
+
+    // Recalculate dynamic priority % for dynamic buckets based on PYQs + Lectures + Files
+    buckets.forEach(function (b) {
+      if (b.isDynamic) {
+        const score = Math.min(98, 45 + b.pyqs.length * 16 + b.lectures.length * 10 + b.files.length * 8);
+        b.prob = score;
+        b.color = score >= 80 ? '#F43F5E' : (score >= 65 ? '#F59E0B' : '#38bdf8');
+        b.marks = b.pyqs.length + ' PYQ • ' + b.lectures.length + ' Lec • ' + b.files.length + ' File';
+      }
+    });
+
+    // Sort dynamic buckets by probability descending (keep Corp base top 7 ordered, then dynamic)
+    if (subId !== 'corp') {
+      buckets.sort(function (a, b) { return b.prob - a.prob; });
+      buckets.forEach(function (b, i) { b.rank = i + 1; });
+    }
+
+    const totalLecs = addedLectures.length;
+    const totalPyqs = allPapers.length + addedFiles.filter(function (f) { return f.area === 'pyq'; }).length;
+    const totalFiles = addedFiles.filter(function (f) { return f.area !== 'pyq'; }).length;
+
+    let html =
+      '<div class="rbx-card p-3 space-y-1.5" style="grid-column:1/-1;background:linear-gradient(135deg,rgba(37,99,235,0.16),rgba(124,58,237,0.14));border-color:rgba(99,102,241,0.35);">' +
+      '  <div class="flex items-center justify-between gap-2 flex-wrap">' +
+      '    <span class="font-game text-xs font-extrabold text-white">🎯 ' + escapeHtml(subName) + ' — Live PYQ & PDF Radar</span>' +
+      '    <span class="text-[10px] font-bold text-indigo-200">🎬 ' + totalLecs + ' Added Lec • 📝 ' + totalPyqs + ' PYQs • 📎 ' + totalFiles + ' Files</span>' +
+      '  </div>' +
+      '  <div class="text-[10.5px] text-slate-300">Every new lecture, PYQ, and file you add is automatically mapped here with 1-tap Play & Open PDF.</div>' +
+      '</div>';
+
+    if (buckets.length === 0) {
+      html +=
+        '<div class="rbx-card p-4 text-center text-xs text-slate-300" style="grid-column:1/-1;">' +
+        '  No PYQs, lectures, or files indexed for <strong>' + escapeHtml(subName) + '</strong> yet. Tap <strong>⚡ Smart Detect</strong> above to add one and populate this radar automatically.' +
+        '</div>';
+    } else {
+      html += buckets.map(function (b, bIdx) {
+        const linkedHtml = [];
+        b.lectures.slice(0, 3).forEach(function (lec, i) {
+          linkedHtml.push(
+            '<button type="button" class="sd2-radar-chip sd2-radar-lec" data-radar-act="lec" data-b="' + bIdx + '" data-i="' + i + '">▶ ' + escapeHtml((lec.title || 'Lecture').slice(0, 32)) + '</button>'
+          );
+        });
+        b.pyqs.slice(0, 3).forEach(function (p, i) {
+          linkedHtml.push(
+            '<button type="button" class="sd2-radar-chip sd2-radar-pyq" data-radar-act="pyq" data-b="' + bIdx + '" data-i="' + i + '">📝 ' + escapeHtml((p.title || 'PYQ').slice(0, 32)) + '</button>'
+          );
+        });
+        b.files.slice(0, 3).forEach(function (f, i) {
+          linkedHtml.push(
+            '<button type="button" class="sd2-radar-chip sd2-radar-file" data-radar-act="file" data-b="' + bIdx + '" data-i="' + i + '">📎 ' + escapeHtml((f.title || 'File').slice(0, 32)) + '</button>'
+          );
+        });
+        const extraCnt = Math.max(0, b.lectures.length - 3) + Math.max(0, b.pyqs.length - 3) + Math.max(0, b.files.length - 3);
+        if (extraCnt > 0) {
+          linkedHtml.push('<span class="sd2-radar-more">+' + extraCnt + ' more</span>');
+        }
+        return (
+          '<div class="rbx-card p-3.5 space-y-2">' +
+          '  <div class="flex items-center justify-between gap-2">' +
+          '    <span class="font-game text-sm font-bold text-white">#' + b.rank + ' ' + escapeHtml(b.title) + '</span>' +
+          '    <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-lg shrink-0" style="background:' + b.color + '33;color:' + b.color + '">' + b.prob + '%</span>' +
+          '  </div>' +
+          '  <div class="h-2 rounded-full bg-slate-900 overflow-hidden">' +
+          '    <div class="h-full rounded-full" style="width:' + b.prob + '%;background:' + b.color + '"></div>' +
+          '  </div>' +
+          '  <div class="flex items-center justify-between text-[11px] font-bold text-slate-400">' +
+          '    <span>' + escapeHtml(b.unit) + '</span>' +
+          '    <span class="text-amber-300">' + escapeHtml(b.marks) + '</span>' +
+          '  </div>' +
+          '  <div class="flex items-center gap-1.5 flex-wrap text-[10px] font-bold text-slate-300">' +
+          '    <span class="sd2-radar-stat">🎬 ' + b.lectures.length + ' Lec</span>' +
+          '    <span class="sd2-radar-stat">📝 ' + b.pyqs.length + ' PYQ</span>' +
+          '    <span class="sd2-radar-stat">📎 ' + b.files.length + ' File</span>' +
+          '  </div>' +
+          (linkedHtml.length ? '  <div class="sd2-radar-links">' + linkedHtml.join('') + '</div>' : '') +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    listEl.innerHTML = html;
+    listEl._sd2RadarBuckets = buckets;
+
+    if (!listEl.dataset.sd2RadarBound) {
+      listEl.dataset.sd2RadarBound = '1';
+      listEl.addEventListener('click', function (e) {
+        const chip = e.target && e.target.closest ? e.target.closest('[data-radar-act]') : null;
+        if (!chip) return;
+        const bList = listEl._sd2RadarBuckets || [];
+        const b = bList[Number(chip.dataset.b)];
+        if (!b) return;
+        const act = chip.dataset.radarAct;
+        const idx = Number(chip.dataset.i);
+        if (act === 'lec' && b.lectures[idx]) {
+          const lec = b.lectures[idx];
+          const parsed = parseYouTubeUrl(lec.url || '');
+          if (parsed) openPlayer(parsed, lec.title);
+          else if (lec.url) openLibraryItemInViewer(lec.url, lec.title);
+        } else if (act === 'pyq' && b.pyqs[idx]) {
+          const p = b.pyqs[idx];
+          const targetUrl = p.paperUrl || p.url || p.solutionUrl;
+          if (targetUrl) openLibraryItemInViewer(targetUrl, p.title);
+        } else if (act === 'file' && b.files[idx]) {
+          const f = b.files[idx];
+          if (f.url) openLibraryItemInViewer(f.url, f.title);
+        }
+      });
     }
   }
 
@@ -5536,10 +6063,14 @@
     render: renderLibrary,
     getItems: getLibraryItems,
     openItem: openLibraryItemInViewer,
+    renderRadar: renderDynamicPyqRadar,
+    syncSmartButtons: syncUniversalAddButtons,
+    setMuted: applyUnifiedMuteState,
   };
 
   // ==================== BOOTSTRAP ====================
   function boot() {
+    bindUnifiedMuteButton();
     bindAndroidBack();
     watchAppLock();
     bindActivityListeners();

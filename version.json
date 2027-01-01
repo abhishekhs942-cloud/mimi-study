@@ -1,5 +1,5 @@
 {
-  "version": 20270117,
+  "version": 20270118,
   "mandatory": true,
   "releasedAt": "2027-01-01T20:35:00+05:30",
   "files": [
@@ -7,5 +7,5 @@
     "sd-v2.js",
     "sd-v2.css"
   ],
-  "notes": "v20270117: Buttery-smooth 60fps UI & scroll optimization, zero DOM thrashing, bulletproof OTA updater"
+  "notes": "v20270118: Volume button mutes Mimi cat sound, Smart Detect across all SSC & B.Com sections/subjects, accurate live PYQ+Lecture+File Radar"
 }
