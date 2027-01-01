@@ -238,23 +238,51 @@ jobs:
               txt = txt.replace('</application>', components + '\n    </application>', 1)
           open(manifest, 'w', encoding='utf-8').write(txt)
 
-          # 6. Register StudyDuoCallPlugin in MainActivity.java
+          # 6. Register StudyDuoCallPlugin + Native YouTube-style Landscape Fullscreen in MainActivity.java
           main_act = 'android/app/src/main/java/com/abhishekriya/studyduo/MainActivity.java'
           if os.path.exists(main_act):
               java_code = """package com.abhishekriya.studyduo;
 
           import android.Manifest;
+          import android.content.pm.ActivityInfo;
           import android.content.pm.PackageManager;
           import android.os.Build;
           import android.os.Bundle;
+          import android.view.View;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebChromeClient;
           import androidx.core.app.ActivityCompat;
           import androidx.core.content.ContextCompat;
           import com.abhishekriya.studyduo.call.StudyDuoCallPlugin;
           import com.getcapacitor.BridgeActivity;
+          import com.getcapacitor.BridgeWebChromeClient;
           import java.util.ArrayList;
           import java.util.List;
 
           public class MainActivity extends BridgeActivity {
+              private void setImmersiveLandscape(final boolean enable) {
+                  runOnUiThread(() -> {
+                      try {
+                          setRequestedOrientation(enable
+                              ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                              : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                          View decor = getWindow().getDecorView();
+                          if (enable) {
+                              decor.setSystemUiVisibility(
+                                  View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                                  | View.SYSTEM_UI_FLAG_FULLSCREEN
+                                  | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                  | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                                  | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                                  | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                              );
+                          } else {
+                              decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+                          }
+                      } catch (Throwable ignored) {}
+                  });
+              }
+
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   registerPlugin(StudyDuoCallPlugin.class);
@@ -279,6 +307,25 @@ jobs:
                   try {
                       if (this.bridge != null && this.bridge.getWebView() != null) {
                           this.bridge.getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
+                          this.bridge.getWebView().addJavascriptInterface(new Object() {
+                              @JavascriptInterface
+                              public void setLandscape(boolean enable) {
+                                  setImmersiveLandscape(enable);
+                              }
+                          }, "StudyDuoNative");
+                          this.bridge.getWebView().setWebChromeClient(new BridgeWebChromeClient(this.bridge) {
+                              @Override
+                              public void onShowCustomView(View view, WebChromeClient.CustomViewCallback callback) {
+                                  super.onShowCustomView(view, callback);
+                                  setImmersiveLandscape(true);
+                              }
+
+                              @Override
+                              public void onHideCustomView() {
+                                  super.onHideCustomView();
+                                  setImmersiveLandscape(false);
+                              }
+                          });
                       }
                   } catch (Throwable ignored) {}
               }
