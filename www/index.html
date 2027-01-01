@@ -315,7 +315,7 @@
   </style>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#0f1422" />
-  <link rel="stylesheet" href="sd-v2.css">
+  <link id="sd2BaseCss" rel="stylesheet" href="sd-v2.css">
 </head>
 <body class="rbx-grid-bg">
 
@@ -5971,6 +5971,55 @@ const tick=()=>{checkLock();if(dailyRoll())renderAll()};setInterval(tick,30000);
 })();
 
 </script>
-  <script src="sd-v2.js"></script>
+  <script>
+  (async function () {
+    var BUILTIN_VER = 20270107;
+    function loadFallback() {
+      var s = document.createElement('script');
+      s.src = 'sd-v2.js';
+      document.body.appendChild(s);
+    }
+    try {
+      var savedVer = Number(localStorage.getItem('sd2_ota_ver_v1') || 0);
+      if (typeof caches === 'undefined' || savedVer <= BUILTIN_VER) {
+        if (typeof caches !== 'undefined' && savedVer > 0 && savedVer <= BUILTIN_VER) {
+          caches.delete('studyduo-ota-v1').catch(function () {});
+          try { localStorage.removeItem('sd2_ota_ver_v1'); } catch (_) {}
+        }
+        return loadFallback();
+      }
+      var ota = await caches.open('studyduo-ota-v1');
+      var cssResp = (await ota.match('./sd-v2.css', { ignoreSearch: true })) || (await ota.match('sd-v2.css', { ignoreSearch: true }));
+      if (cssResp) {
+        var cssText = await cssResp.text();
+        if (cssText && cssText.length > 50) {
+          var st = document.createElement('style');
+          st.id = 'sd2OtaCss';
+          st.textContent = cssText;
+          document.head.appendChild(st);
+          var baseCss = document.getElementById('sd2BaseCss');
+          if (baseCss) baseCss.disabled = true;
+        }
+      }
+      var jsResp = (await ota.match('./sd-v2.js', { ignoreSearch: true })) || (await ota.match('sd-v2.js', { ignoreSearch: true }));
+      if (jsResp) {
+        var jsText = await jsResp.text();
+        if (jsText && jsText.length > 1000) {
+          window.__sd2OtaLoaded = true;
+          try {
+            var s = document.createElement('script');
+            s.textContent = jsText;
+            document.body.appendChild(s);
+            return;
+          } catch (_) {
+            await caches.delete('studyduo-ota-v1');
+            try { localStorage.removeItem('sd2_ota_ver_v1'); } catch (_) {}
+          }
+        }
+      }
+    } catch (_) {}
+    loadFallback();
+  })();
+  </script>
 </body>
 </html>

@@ -3127,7 +3127,7 @@
   // ==================== IN-APP OTA UPDATER (ZERO BROWSER LINK, ZERO PLAY PROTECT FLAGS) ====================
   const OTA_CACHE_NAME = 'studyduo-ota-v1';
   const OTA_VER_KEY = 'sd2_ota_ver_v1';
-  const BUILTIN_BUNDLE_VER = 20270103;
+  const BUILTIN_BUNDLE_VER = 20270107;
 
   function getCurrentOtaVer() {
     try {
