@@ -22,33 +22,71 @@
   display: flex;
 }
 
-#sd2VideoDock.sd2-fullscreen {
-  inset: 0 !important;
-  width: 100vw !important;
-  height: 100dvh !important;
-  height: 100vh;
-  z-index: 999 !important;
-  border-bottom: 0;
-  background: #000;
+body.sd2-fs-active {
+  overflow: hidden !important;
 }
 
-/* True YouTube-style 90deg landscape rotation fallback when portrait screen cannot lock orientation */
+body.sd2-fs-active .nav-dock,
+body.sd2-fs-active nav.nav-dock {
+  display: none !important;
+}
+
+#sd2VideoDock.sd2-fullscreen {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100vw;
+  height: 100vh;
+  z-index: 99999 !important;
+  border-bottom: 0 !important;
+  background: #000 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+/* Hide bottom dock bar in fullscreen so video fills 100% edge-to-edge */
+#sd2VideoDock.sd2-fullscreen #sd2PlayerBar {
+  display: none !important;
+}
+
+#sd2FsExitBtn {
+  display: none;
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 10;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+
+#sd2VideoDock.sd2-fullscreen #sd2FsExitBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* True edge-to-edge 90deg landscape rotation when Android WebView stays portrait-locked */
 #sd2VideoDock.sd2-fullscreen.sd2-landscape-rot {
   position: fixed !important;
-  inset: auto !important;
-  top: 50% !important;
-  left: 50% !important;
+  top: 0 !important;
+  left: 0 !important;
   right: auto !important;
   bottom: auto !important;
-  width: 100dvh;
-  height: 100vw;
   max-width: none !important;
   max-height: none !important;
   margin: 0 !important;
-  -webkit-transform: translate(-50%, -50%) rotate(90deg) !important;
-  transform: translate(-50%, -50%) rotate(90deg) !important;
-  transform-origin: center center !important;
-  z-index: 9999 !important;
+  transform-origin: 0 0 !important;
+  z-index: 99999 !important;
+  background: #000 !important;
 }
 
 #sd2PlayerWrap {
@@ -64,7 +102,10 @@
 
 #sd2VideoDock.sd2-fullscreen #sd2PlayerWrap {
   flex: 1 1 auto !important;
-  height: auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
   max-height: none !important;
 }
 
