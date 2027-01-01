@@ -1,7 +1,9 @@
-const CACHE_NAME = 'studyduo-v11';
+const CACHE_NAME = 'studyduo-v12';
 const ASSETS = [
   './',
   './index.html',
+  './sd-v2.css',
+  './sd-v2.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
