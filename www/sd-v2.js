@@ -797,6 +797,8 @@
   }
 
   function handleSd2BackStep() {
+    const otaMod = document.getElementById('sd2OtaModal');
+    if (otaMod && otaMod.classList.contains('sd2-show')) { return true; }
     const fv = document.getElementById('sd2FileViewer');
     if (fv) { fv.remove(); return true; }
     const uMod = document.getElementById('sd2UniAddModal');
@@ -1562,6 +1564,8 @@
 
   let activeBcomSubjectId = 'corp';
   let activeSscPracticeSub = 'All';
+  let activeSscPracticeKind = 'all'; // 'all' | 'paper' | 'solution'
+  let activeBcomPracticeKind = 'all'; // 'all' | 'paper' | 'solution'
   let sscPracticeOpen = false;
   let bundledPracticePapers = [];
   let serverPracticePapers = [];
@@ -1701,6 +1705,10 @@
       return String(a.title || '').localeCompare(String(b.title || ''), undefined, { sensitivity: 'base', numeric: true });
     });
     return merged;
+  }
+
+  function isSolutionItem(item) {
+    return item.kind === 'solution' || (!!item.solutionUrl && !item.paperUrl);
   }
 
   function renderPracticeCardHtml(item) {
@@ -1959,7 +1967,7 @@
     return mod;
   }
 
-  function openAddPaperModal(track, subjectId) {
+  function openAddPaperModal(track, subjectId, defaultKind) {
     if (!isAbhishek()) return;
     const mod = ensureAddPaperModal();
     addModalState.track = track === 'ssc' ? 'ssc' : 'bcom';
@@ -1974,7 +1982,7 @@
     document.getElementById('sd2DriveNameInput').value = '';
     document.getElementById('sd2PaperTrack').value = addModalState.track;
     mod._populateSubjects(addModalState.track, subjectId);
-    document.getElementById('sd2PaperKind').value = 'paper';
+    document.getElementById('sd2PaperKind').value = defaultKind === 'solution' ? 'solution' : 'paper';
     document.getElementById('sd2PaperYear').value = String(new Date().getFullYear());
     document.getElementById('sd2PaperDetails').value = '';
     mod._setSource('phone');
@@ -1993,17 +2001,38 @@
     const wrap = document.getElementById('sd2SscPracticeList');
     if (!wrap) return;
     const all = getAllPracticePapers().filter(function (p) { return p.track === 'ssc'; });
-    const filtered = activeSscPracticeSub === 'All'
+    const subItems = activeSscPracticeSub === 'All'
       ? all
       : all.filter(function (p) {
           return String(p.subject || '').toLowerCase() === activeSscPracticeSub.toLowerCase();
         });
+    const paperCount = subItems.filter(function (p) { return !isSolutionItem(p); }).length;
+    const solCount = subItems.filter(isSolutionItem).length;
+
+    const kBar = document.getElementById('sd2SscKindBar');
+    if (kBar) {
+      const counts = { all: subItems.length, paper: paperCount, solution: solCount };
+      kBar.querySelectorAll('[data-sd2-ssckind]').forEach(function (btn) {
+        const k = btn.dataset.sd2Ssckind;
+        btn.classList.toggle('sd2-active', k === activeSscPracticeKind);
+        const lbl = k === 'paper' ? '📄 Papers' : (k === 'solution' ? '✓ Solutions' : 'All');
+        btn.textContent = lbl + ' (' + (counts[k] || 0) + ')';
+      });
+    }
+
+    const filtered = subItems.filter(function (p) {
+      if (activeSscPracticeKind === 'paper') return !isSolutionItem(p);
+      if (activeSscPracticeKind === 'solution') return isSolutionItem(p);
+      return true;
+    });
 
     if (filtered.length === 0) {
+      const label = activeSscPracticeKind === 'paper' ? 'practice papers'
+        : (activeSscPracticeKind === 'solution' ? 'practice solutions' : 'practice papers or solutions');
       wrap.innerHTML =
-        '<div class="sd2-bcom-empty">No SSC practice papers/solutions yet' +
+        '<div class="sd2-bcom-empty">No SSC ' + label + ' yet' +
         (activeSscPracticeSub !== 'All' ? (' for <strong>' + escapeHtml(activeSscPracticeSub) + '</strong>') : '') +
-        '.' + (isAbhishek() ? ' Tap <strong>+ Add</strong> above (Phone or Drive).' : ' Only Abhishek can add papers.') + '</div>';
+        '.' + (isAbhishek() ? ' Tap <strong>+ Paper</strong> or <strong>+ Solution</strong> above (Phone or Drive).' : ' Only Abhishek can add papers.') + '</div>';
       return;
     }
     wrap.innerHTML = filtered.map(renderPracticeCardHtml).join('');
@@ -2022,15 +2051,20 @@
       '    <span id="sd2SscPracCaret" style="font-size:10px;color:#94a3b8;">▼</span>' +
       '  </button>' +
       (isAbhishek()
-        ? '<button type="button" id="sd2SscAddPaperBtn" class="sd2-add-btn">+ Add Paper</button>'
+        ? '<div style="display:flex;gap:5px;flex-wrap:wrap;"><button type="button" id="sd2SscAddPaperBtn" class="sd2-add-btn">+ Paper</button><button type="button" id="sd2SscAddSolBtn" class="sd2-add-btn sd2-add-sol-btn">+ Solution</button></div>'
         : '<span style="font-size:9.5px;color:#94a3b8;font-weight:700;">🔒 Read-Only</span>') +
       '</div>' +
       '<div id="sd2SscPracBody" style="display:none;margin-top:8px;">' +
-      '  <div class="sd2-sub-pills" style="margin-bottom:8px;">' +
+      '  <div class="sd2-sub-pills" style="margin-bottom:6px;">' +
       '    <button type="button" class="sd2-sub-pill sd2-active" data-sd2-sscsub="All">All</button>' +
       SSC_SUBJECTS.map(function (s) {
         return '<button type="button" class="sd2-sub-pill" data-sd2-sscsub="' + s.id + '">' + escapeHtml(s.label) + '</button>';
       }).join('') +
+      '  </div>' +
+      '  <div id="sd2SscKindBar" class="sd2-kind-pills" style="margin-bottom:8px;">' +
+      '    <button type="button" class="sd2-kind-pill sd2-active" data-sd2-ssckind="all">All (0)</button>' +
+      '    <button type="button" class="sd2-kind-pill" data-sd2-ssckind="paper">📄 Papers (0)</button>' +
+      '    <button type="button" class="sd2-kind-pill" data-sd2-ssckind="solution">✓ Solutions (0)</button>' +
       '  </div>' +
       '  <div id="sd2SscFormulaList" class="space-y-2 mb-2"></div><div id="sd2SscPracticeList"></div>' +
       '</div>';
@@ -2052,9 +2086,24 @@
         sscPracticeOpen = true;
         const body = document.getElementById('sd2SscPracBody');
         if (body) body.style.display = '';
-        openAddPaperModal('ssc', activeSscPracticeSub === 'All' ? 'Maths' : activeSscPracticeSub);
+        openAddPaperModal('ssc', activeSscPracticeSub === 'All' ? 'Maths' : activeSscPracticeSub, 'paper');
       });
     }
+    const addSolBtn = document.getElementById('sd2SscAddSolBtn');
+    if (addSolBtn) {
+      addSolBtn.addEventListener('click', function () {
+        sscPracticeOpen = true;
+        const body = document.getElementById('sd2SscPracBody');
+        if (body) body.style.display = '';
+        openAddPaperModal('ssc', activeSscPracticeSub === 'All' ? 'Maths' : activeSscPracticeSub, 'solution');
+      });
+    }
+    bar.querySelectorAll('[data-sd2-ssckind]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        activeSscPracticeKind = btn.dataset.sd2Ssckind;
+        renderSscPracticeCards();
+      });
+    });
 
     bar.querySelectorAll('[data-sd2-sscsub]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -2124,20 +2173,44 @@
     const container = document.getElementById('sd2PracticeList');
     if (!container) return;
     const subj = BCOM_SUBJECTS.find(function (s) { return s.id === activeBcomSubjectId; }) || BCOM_SUBJECTS[0];
-    const filtered = getAllPracticePapers().filter(function (p) {
+    const headTitle = document.getElementById('sd2BcomPracSubTitle');
+    if (headTitle) headTitle.textContent = '📝 ' + subj.name + ' — Papers & Solutions';
+
+    const subItems = getAllPracticePapers().filter(function (p) {
       if (p.track && p.track !== 'bcom') return false;
       if (!p.subject) return true;
       const ps = String(p.subject).toLowerCase();
       return ps === subj.id || ps.includes(subj.name.toLowerCase()) || ps.includes(subj.label.replace(/^[^\w]+/, '').toLowerCase());
     });
 
+    const paperCount = subItems.filter(function (p) { return !isSolutionItem(p); }).length;
+    const solCount = subItems.filter(isSolutionItem).length;
+    const kBar = document.getElementById('sd2BcomKindBar');
+    if (kBar) {
+      const counts = { all: subItems.length, paper: paperCount, solution: solCount };
+      kBar.querySelectorAll('[data-sd2-bcomkind]').forEach(function (btn) {
+        const k = btn.dataset.sd2Bcomkind;
+        btn.classList.toggle('sd2-active', k === activeBcomPracticeKind);
+        const lbl = k === 'paper' ? '📄 Papers' : (k === 'solution' ? '✓ Solutions' : 'All');
+        btn.textContent = lbl + ' (' + (counts[k] || 0) + ')';
+      });
+    }
+
+    const filtered = subItems.filter(function (p) {
+      if (activeBcomPracticeKind === 'paper') return !isSolutionItem(p);
+      if (activeBcomPracticeKind === 'solution') return isSolutionItem(p);
+      return true;
+    });
+
     if (filtered.length === 0) {
+      const label = activeBcomPracticeKind === 'paper' ? 'practice papers'
+        : (activeBcomPracticeKind === 'solution' ? 'practice solutions' : 'practice papers or solutions');
       container.innerHTML =
         '<div class="sd2-prac-card">' +
-        '  <div style="font-size:12px;font-weight:700;color:#fff;">No practice papers added yet for ' + escapeHtml(subj.name) + '</div>' +
+        '  <div style="font-size:12px;font-weight:700;color:#fff;">No ' + label + ' added yet for ' + escapeHtml(subj.name) + '</div>' +
         '  <div style="font-size:11px;color:#94a3b8;margin-top:4px;">' +
         (isAbhishek()
-          ? 'Tap <strong>+ Add Paper / Solution</strong> above to add from Phone or Google Drive with automatic subject/year renaming.'
+          ? 'Tap <strong>+ Paper</strong> or <strong>+ Solution</strong> above to add from Phone or Google Drive for this subject.'
           : 'Papers &amp; solutions added by Abhishek appear here sorted name-wise (read-only for Riya).') +
         '  </div>' +
         '</div>';
@@ -2194,12 +2267,21 @@
       panel.id = 'bcom-panel-practice';
       panel.className = 'hidden space-y-3';
       panel.innerHTML =
-        '<div class="rbx-card p-3" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
-        '  <div>' +
-        '    <div class="text-xs font-bold text-white">📝 Practice Papers &amp; Solutions (Name-Wise)</div>' +
-        '    <div class="text-[11px] text-slate-400">' + (isAbhishek() ? 'Add from Phone or Drive • Auto-renames subject &amp; year' : 'Read-only (Only Abhishek can add)') + '</div>' +
+        '<div class="rbx-card p-3 space-y-2">' +
+        '  <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;">' +
+        '    <div>' +
+        '      <div id="sd2BcomPracSubTitle" class="text-xs font-bold text-white">📝 Practice Papers &amp; Solutions</div>' +
+        '      <div class="text-[11px] text-slate-400">' + (isAbhishek() ? 'Subject-wise • Phone or Drive • Auto-renames' : 'Read-only (Only Abhishek can add)') + '</div>' +
+        '    </div>' +
+        (isAbhishek()
+          ? '<div style="display:flex;gap:5px;flex-wrap:wrap;"><button type="button" id="sd2BcomAddPaperBtn" class="sd2-add-btn">+ Paper</button><button type="button" id="sd2BcomAddSolBtn" class="sd2-add-btn sd2-add-sol-btn">+ Solution</button></div>'
+          : '') +
         '  </div>' +
-        (isAbhishek() ? '<button type="button" id="sd2BcomAddPaperBtn" class="sd2-add-btn">+ Add</button>' : '') +
+        '  <div id="sd2BcomKindBar" class="sd2-kind-pills">' +
+        '    <button type="button" class="sd2-kind-pill sd2-active" data-sd2-bcomkind="all">All (0)</button>' +
+        '    <button type="button" class="sd2-kind-pill" data-sd2-bcomkind="paper">📄 Papers (0)</button>' +
+        '    <button type="button" class="sd2-kind-pill" data-sd2-bcomkind="solution">✓ Solutions (0)</button>' +
+        '  </div>' +
         '</div>' +
         '<div id="sd2PracticeList"></div>';
       viewBcom.appendChild(panel);
@@ -2207,9 +2289,21 @@
       const bcomAddBtn = document.getElementById('sd2BcomAddPaperBtn');
       if (bcomAddBtn) {
         bcomAddBtn.addEventListener('click', function () {
-          openAddPaperModal('bcom', activeBcomSubjectId);
+          openAddPaperModal('bcom', activeBcomSubjectId, 'paper');
         });
       }
+      const bcomAddSolBtn = document.getElementById('sd2BcomAddSolBtn');
+      if (bcomAddSolBtn) {
+        bcomAddSolBtn.addEventListener('click', function () {
+          openAddPaperModal('bcom', activeBcomSubjectId, 'solution');
+        });
+      }
+      panel.querySelectorAll('[data-sd2-bcomkind]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          activeBcomPracticeKind = btn.dataset.sd2Bcomkind;
+          renderPracticeCards();
+        });
+      });
 
       btnBar.addEventListener('click', function (e) {
         const btn = e.target && e.target.closest ? e.target.closest('.bcom-mode-btn') : null;
@@ -3127,7 +3221,7 @@
   // ==================== IN-APP OTA UPDATER (ZERO BROWSER LINK, ZERO PLAY PROTECT FLAGS) ====================
   const OTA_CACHE_NAME = 'studyduo-ota-v1';
   const OTA_VER_KEY = 'sd2_ota_ver_v1';
-  const BUILTIN_BUNDLE_VER = 20270107;
+  const BUILTIN_BUNDLE_VER = 20270108;
 
   function getCurrentOtaVer() {
     try {
@@ -3178,7 +3272,7 @@
     }).catch(function () {});
   }
 
-  function showOtaUpdateModal(manifest, channel) {
+  function showOtaUpdateModal(manifest) {
     if (!manifest || !manifest.files || typeof manifest.files !== 'object') return;
     const entries = Object.keys(manifest.files);
     if (entries.length === 0) return;
@@ -3188,44 +3282,30 @@
       mod = document.createElement('div');
       mod.id = 'sd2OtaModal';
       mod.className = 'sd2-modal-backdrop';
+      mod.style.zIndex = '100000';
       mod.innerHTML =
-        '<div class="sd2-modal-box">' +
-        '  <div class="sd2-modal-head">' +
-        '    <div>' +
-        '      <div style="font-size:14px;font-weight:800;color:#fff;">✨ StudyDuo Update Ready</div>' +
-        '      <div id="sd2OtaMeta" style="font-size:10.5px;color:#6ee7b7;"></div>' +
-        '    </div>' +
-        '    <button type="button" id="sd2OtaLaterBtn" class="sd2-pbtn">Later</button>' +
-        '  </div>' +
-        '  <div id="sd2OtaNotes" style="font-size:11.5px;color:#cbd5e1;line-height:1.45;margin-bottom:10px;"></div>' +
-        '  <div class="sd2-watch-track" style="height:8px;margin-bottom:6px;"><div id="sd2OtaBar" class="sd2-watch-fill" style="width:0%"></div></div>' +
-        '  <div id="sd2OtaStatus" style="font-size:10.5px;color:#94a3b8;margin-bottom:10px;">Downloads inside app • Verified SHA-256 • Zero Play Protect popup</div>' +
-        '  <button type="button" id="sd2OtaInstallBtn" class="sd2-add-btn" style="width:100%;padding:10px;">Download &amp; Apply Update</button>' +
+        '<div class="sd2-modal-box" style="text-align:center;">' +
+        '  <div style="font-size:15px;font-weight:800;color:#fff;margin-bottom:14px;">Update Available</div>' +
+        '  <div class="sd2-watch-track" style="height:10px;margin-bottom:14px;"><div id="sd2OtaBar" class="sd2-watch-fill" style="width:0%"></div></div>' +
+        '  <button type="button" id="sd2OtaInstallBtn" class="sd2-add-btn" style="width:100%;padding:11px;font-size:13px;">Update</button>' +
         '</div>';
       document.body.appendChild(mod);
-      document.getElementById('sd2OtaLaterBtn').addEventListener('click', function () {
-        mod.classList.remove('sd2-show');
-      });
     }
 
-    document.getElementById('sd2OtaMeta').textContent =
-      'Bundle v' + manifest.bundleVersion + ' (' + channel.toUpperCase() + ' channel • ' + entries.length + ' files)';
-    document.getElementById('sd2OtaNotes').textContent =
-      manifest.notes || 'Includes latest improvements, lectures, and fixes.';
     const bar = document.getElementById('sd2OtaBar');
-    const st = document.getElementById('sd2OtaStatus');
     const btn = document.getElementById('sd2OtaInstallBtn');
     bar.style.width = '0%';
     btn.disabled = false;
-    btn.textContent = 'Download & Apply Update';
+    btn.textContent = 'Update';
 
     btn.onclick = async function () {
       if (typeof caches === 'undefined') {
-        st.textContent = 'Offline cache unavailable in this browser preview.';
+        btn.textContent = 'Retry';
         return;
       }
       btn.disabled = true;
-      btn.textContent = 'Downloading inside app...';
+      btn.textContent = 'Updating...';
+      bar.style.width = '8%';
       try {
         const staged = [];
         let done = 0;
@@ -3233,14 +3313,13 @@
           const fname = entries[i];
           const spec = manifest.files[fname];
           if (!spec || !spec.url) continue;
-          st.textContent = 'Downloading ' + fname + ' (' + (i + 1) + '/' + entries.length + ')...';
           const resp = await fetch(spec.url, { cache: 'no-store' });
-          if (!resp.ok) throw new Error('HTTP ' + resp.status + ' on ' + fname);
+          if (!resp.ok) throw new Error('HTTP');
           const buf = await resp.arrayBuffer();
           if (spec.sha256) {
             const actual = await sha256Hex(buf);
             if (actual && actual.toLowerCase() !== String(spec.sha256).toLowerCase()) {
-              throw new Error('SHA-256 mismatch on ' + fname);
+              throw new Error('HASH');
             }
           }
           const ctype = fname.endsWith('.js') ? 'application/javascript; charset=utf-8'
@@ -3249,18 +3328,17 @@
           const cleanResp = new Response(buf, { status: 200, headers: { 'Content-Type': ctype } });
           staged.push([new Request('./' + fname.replace(/^\/+/, '')), cleanResp]);
           done++;
-          bar.style.width = Math.round((done / entries.length) * 100) + '%';
+          bar.style.width = Math.max(10, Math.round((done / entries.length) * 100)) + '%';
         }
         const cache = await caches.open(OTA_CACHE_NAME);
         await cache.put('./__sd2_pending', new Response('new'));
         for (const pair of staged) await cache.put(pair[0], pair[1]);
         localStorage.setItem(OTA_VER_KEY, String(manifest.bundleVersion));
-        st.textContent = '✓ Verified! Reloading updated app...';
-        setTimeout(function () { location.reload(); }, 450);
-      } catch (err) {
+        bar.style.width = '100%';
+        setTimeout(function () { location.reload(); }, 350);
+      } catch (_) {
         btn.disabled = false;
-        btn.textContent = 'Retry Update';
-        st.textContent = 'Update aborted safely (original app untouched): ' + (err && err.message ? err.message : 'Network error');
+        btn.textContent = 'Retry';
       }
     };
 
