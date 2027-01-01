@@ -315,6 +315,7 @@
   </style>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#0f1422" />
+  <link rel="stylesheet" href="sd-v2.css">
 </head>
 <body class="rbx-grid-bg">
 
@@ -5558,7 +5559,7 @@ const tick=()=>{checkLock();if(dailyRoll())renderAll()};setInterval(tick,30000);
     const player = detectActivePlayer();
     const res = await fetch(WORKER_BASE + path, {
       method: method || 'GET',
-      headers: { 'Content-Type': 'application/json', 'X-StudyDuo-User': player, 'X-StudyDuo-Key': WORKER_KEY },
+      headers: { 'Content-Type': 'application/json', 'X-StudyDuo-User': player, 'X-StudyDuo-Key': (window.sd2GetAuthToken && window.sd2GetAuthToken()) || WORKER_KEY },
       body: body ? JSON.stringify(body) : undefined
     });
     const data = await res.json().catch(function () { return {}; });
@@ -5970,5 +5971,6 @@ const tick=()=>{checkLock();if(dailyRoll())renderAll()};setInterval(tick,30000);
 })();
 
 </script>
+  <script src="sd-v2.js"></script>
 </body>
 </html>
