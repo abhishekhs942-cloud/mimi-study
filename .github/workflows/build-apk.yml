@@ -49,6 +49,21 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Prepare and verify permanent signing keystore
+        env:
+          KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          KS_OUT="android/studyduo-release.keystore"
+          if [ -n "$KS" ]; then
+            echo "$KS" | tr -d '\r\n ' | base64 -d > "$KS_OUT" || true
+          fi
+          if ! keytool -list -keystore "$KS_OUT" -storepass android -alias androiddebugkey >/dev/null 2>&1; then
+            if [ -f debug.keystore ]; then
+              cp debug.keystore "$KS_OUT"
+            fi
+          fi
+          keytool -list -v -keystore "$KS_OUT" -storepass android -alias androiddebugkey | grep -E "Alias name:|Creation date:|SHA256:"
+
       - name: Inject Native Calling Suite, Roblox Splash, In-App Updater & arm64-v8a Shrink
         run: |
           python3 - << 'EOF'
@@ -109,14 +124,30 @@ jobs:
           """
           if 'io.agora.rtc:voice-sdk' not in ag:
               ag = ag.replace('dependencies {', 'dependencies {\n' + deps_snippet, 1)
-          # Non-debuggable release APK, signed with the SAME pinned key so updates still install
-          if 'signingConfig signingConfigs.debug' not in ag:
-              ag += '\nandroid {\n    buildTypes { release { signingConfig signingConfigs.debug } }\n    lint { checkReleaseBuilds false }\n}\n'
+
+          # Explicitly bind release signing to our permanent keystore (never auto-generate a random key)
+          if 'signingConfig signingConfigs.studyduo' not in ag:
+              ag += '''
+          android {
+              signingConfigs {
+                  studyduo {
+                      storeFile file("../studyduo-release.keystore")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.studyduo
+                  }
+              }
+              lint { checkReleaseBuilds false }
+          }
+          '''
           open(app_gradle, 'w', encoding='utf-8').write(ag)
 
           # 4b. Minimal Android 15 / Realme UI 6 safe dark splash screen
-          # (Pure solid #0f1422 + postSplashScreenTheme so no OEM splash inflation crash can happen;
-          #  StudyDuo's HTML Minecraft Cupid splash takes over immediately after launch.)
           for sp in glob.glob('android/app/src/main/res/drawable*/splash.png'):
               try:
                   os.remove(sp)
@@ -267,25 +298,13 @@ jobs:
                               shutil.copy2(icon_src, tp)
           EOF
 
-      - name: Use the same signing key every build
-        env:
-          KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
-        run: |
-          mkdir -p ~/.android
-          if [ -n "$KS" ]; then
-            echo "$KS" | base64 -d > ~/.android/debug.keystore
-          elif [ -f debug.keystore ]; then
-            cp debug.keystore ~/.android/debug.keystore
-          else
-            echo "Signing secret DEBUG_KEYSTORE_B64 missing and debug.keystore not found"; exit 1
-          fi
-
       - name: Build Release APK
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease
           cp app/build/outputs/apk/release/app-release.apk ../StudyDuo.apk
+          keytool -printcert -jarfile ../StudyDuo.apk | grep -E "Owner:|SHA256:|Valid from:"
 
       - name: Upload StudyDuo.apk
         uses: actions/upload-artifact@v4
