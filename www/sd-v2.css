@@ -34,14 +34,21 @@
 
 /* True YouTube-style 90deg landscape rotation fallback when portrait screen cannot lock orientation */
 #sd2VideoDock.sd2-fullscreen.sd2-landscape-rot {
+  position: fixed !important;
   inset: auto !important;
   top: 50% !important;
   left: 50% !important;
-  width: 100vh !important;
-  width: 100dvh !important;
-  height: 100vw !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 100dvh;
+  height: 100vw;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  -webkit-transform: translate(-50%, -50%) rotate(90deg) !important;
   transform: translate(-50%, -50%) rotate(90deg) !important;
   transform-origin: center center !important;
+  z-index: 9999 !important;
 }
 
 #sd2PlayerWrap {

@@ -497,15 +497,33 @@
     enqueueEvent('lecture', getCurrentTabName(), activeMedia.title);
   }
 
-  // Landscape rotation sync (YouTube-style landscape even when OS doesn't rotate)
+  // Landscape rotation sync (true horizontal even when Android WebView stays portrait-locked)
   function syncLandscapeRotation() {
     if (!dockEl) return;
     if (!isFullscreen) {
       dockEl.classList.remove('sd2-landscape-rot');
+      dockEl.style.width = '';
+      dockEl.style.height = '';
       return;
     }
-    const isPortrait = window.innerHeight > window.innerWidth;
-    dockEl.classList.toggle('sd2-landscape-rot', isPortrait);
+    const vw = window.innerWidth || document.documentElement.clientWidth || 360;
+    const vh = window.innerHeight || document.documentElement.clientHeight || 640;
+    const isPortrait = vh > vw;
+    if (isPortrait) {
+      // Never leave dockEl inside browser :fullscreen top-layer while portrait —
+      // Android WebView overrides CSS rotate(90deg) on :fullscreen elements.
+      if (document.fullscreenElement === dockEl && document.exitFullscreen) {
+        nativeFsEntered = false;
+        document.exitFullscreen().catch(function () {});
+      }
+      dockEl.classList.add('sd2-landscape-rot');
+      dockEl.style.width = vh + 'px';
+      dockEl.style.height = vw + 'px';
+    } else {
+      dockEl.classList.remove('sd2-landscape-rot');
+      dockEl.style.width = '';
+      dockEl.style.height = '';
+    }
   }
 
   function exitFullscreen() {
@@ -515,11 +533,17 @@
     if (dockEl) {
       dockEl.classList.remove('sd2-fullscreen');
       dockEl.classList.remove('sd2-landscape-rot');
+      dockEl.style.width = '';
+      dockEl.style.height = '';
     }
     if (fullBtnEl) fullBtnEl.textContent = '⛶ Landscape';
     try {
       if (document.fullscreenElement && document.exitFullscreen) {
         document.exitFullscreen().catch(function () {});
+      }
+      const capSO = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ScreenOrientation;
+      if (capSO && typeof capSO.unlock === 'function') {
+        capSO.unlock().catch(function () {});
       }
       if (screen.orientation && screen.orientation.unlock) {
         screen.orientation.unlock();
@@ -543,22 +567,23 @@
     dockEl.classList.add('sd2-fullscreen');
     if (fullBtnEl) fullBtnEl.textContent = '⤢ Exit';
     syncLandscapeRotation();
+    // Try native Capacitor / Web orientation lock first; if WebView stays portrait,
+    // CSS 90deg rotation with exact px dimensions keeps the video horizontal immediately.
     try {
-      if (dockEl.requestFullscreen) {
-        dockEl.requestFullscreen().then(function () {
-          nativeFsEntered = true;
-          if (screen.orientation && screen.orientation.lock) {
-            screen.orientation.lock('landscape').then(syncLandscapeRotation).catch(syncLandscapeRotation);
-          } else {
-            syncLandscapeRotation();
-          }
-        }).catch(syncLandscapeRotation);
+      const capSO = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ScreenOrientation;
+      if (capSO && typeof capSO.lock === 'function') {
+        capSO.lock({ orientation: 'landscape' })
+          .then(function () { setTimeout(syncLandscapeRotation, 120); })
+          .catch(syncLandscapeRotation);
       } else if (screen.orientation && screen.orientation.lock) {
-        screen.orientation.lock('landscape').then(syncLandscapeRotation).catch(syncLandscapeRotation);
+        screen.orientation.lock('landscape')
+          .then(function () { setTimeout(syncLandscapeRotation, 120); })
+          .catch(syncLandscapeRotation);
       }
     } catch (_) {
       syncLandscapeRotation();
     }
+    setTimeout(syncLandscapeRotation, 250);
   }
 
   window.addEventListener('resize', syncLandscapeRotation);
