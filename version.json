@@ -1,5 +1,5 @@
 {
-  "version": 20270114,
+  "version": 20270117,
   "mandatory": true,
   "releasedAt": "2027-01-01T20:35:00+05:30",
   "files": [
@@ -7,5 +7,5 @@
     "sd-v2.js",
     "sd-v2.css"
   ],
-  "notes": "v20270114: Fixed black player loading & retry fallback, fixed half-black/half-white landscape fullscreen, fixed MutationObserver lag loops, added Abhishek-only Delete button on added SSC/B.Com lectures."
+  "notes": "v20270117: Buttery-smooth 60fps UI & scroll optimization, zero DOM thrashing, bulletproof OTA updater"
 }

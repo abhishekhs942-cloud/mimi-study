@@ -996,9 +996,13 @@
         pill.classList.add('sd2-watch-pill-inline');
         textCol.appendChild(pill);
       }
-      pill.innerHTML =
-        '<span>✓ ' + fmtDur(info.real) + ' (' + info.pct + '%)</span>' +
-        '<div class="sd2-watch-track"><div class="sd2-watch-fill" style="width:' + Math.min(100, info.pct) + '%"></div></div>';
+      const sig = info.real + ':' + info.pct;
+      if (pill.dataset.sd2Sig !== sig) {
+        pill.dataset.sd2Sig = sig;
+        pill.innerHTML =
+          '<span>✓ ' + fmtDur(info.real) + ' (' + info.pct + '%)</span>' +
+          '<div class="sd2-watch-track"><div class="sd2-watch-fill" style="width:' + Math.min(100, info.pct) + '%"></div></div>';
+      }
     });
   }
 
@@ -1297,7 +1301,13 @@
   // ---- Exam Prep Progress (SSC & B.Com calculated from watched lectures) ----
   const catalogVids = { ssc: new Set(), bcom: new Set() };
 
-  function indexCatalogVideos() {
+  let lastCatalogIndexMs = 0;
+  function indexCatalogVideos(force) {
+    const now = Date.now();
+    if (!force && lastCatalogIndexMs && (now - lastCatalogIndexMs) < 30000 && (catalogVids.ssc.size > 0 || catalogVids.bcom.size > 0)) {
+      return;
+    }
+    lastCatalogIndexMs = now;
     const sscEl = document.getElementById('view-ssc');
     if (sscEl) {
       sscEl.querySelectorAll('a[href*="youtu"]').forEach(function (a) {
@@ -1661,6 +1671,7 @@
     renderSharedSummary(s);
   };
 
+  let lastSummarySig = '';
   function fetchSharedSummary() {
     if (!navigator.onLine) return;
     apiFetch('/v2/summary', 'GET')
@@ -1668,7 +1679,14 @@
         if (r && r.ok) {
           lastServerSummary = r;
           updatePartnerPresenceUi(r.partner && r.partner.presence, r.serverTimeMs);
-          renderSharedSummary(r);
+          let sig = '';
+          try {
+            sig = JSON.stringify({ me: r.me, partner: r.partner, linked: r.linked });
+          } catch (_) { sig = String(Date.now()); }
+          if (sig !== lastSummarySig) {
+            lastSummarySig = sig;
+            renderSharedSummary(r);
+          }
         }
       })
       .catch(function () {});
@@ -3581,27 +3599,37 @@
     setTimeout(applyBcomSubjectFilter, 120);
   }
 
+  let bundledPracticeLoaded = false;
+  let lastServerPracticeSig = '';
   function loadPracticeData() {
-    fetch('./practice.json')
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
-        bundledPracticePapers = (data && Array.isArray(data.papers)) ? data.papers : [];
-        renderPracticeCards();
-        renderSscPracticeCards();
-      })
-      .catch(function () {
-        bundledPracticePapers = [];
-        renderPracticeCards();
-        renderSscPracticeCards();
-      });
+    if (!bundledPracticeLoaded) {
+      bundledPracticeLoaded = true;
+      fetch('./practice.json')
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          bundledPracticePapers = (data && Array.isArray(data.papers)) ? data.papers : [];
+          renderPracticeCards();
+          renderSscPracticeCards();
+        })
+        .catch(function () {
+          bundledPracticePapers = [];
+          renderPracticeCards();
+          renderSscPracticeCards();
+        });
+    }
 
     if (navigator.onLine) {
       apiFetch('/v2/practice', 'GET')
         .then(function (r) {
           if (r && r.ok && Array.isArray(r.papers)) {
-            serverPracticePapers = r.papers;
-            renderPracticeCards();
-            renderSscPracticeCards();
+            let sig = '';
+            try { sig = JSON.stringify(r.papers); } catch (_) { sig = String(Date.now()); }
+            if (sig !== lastServerPracticeSig) {
+              lastServerPracticeSig = sig;
+              serverPracticePapers = r.papers;
+              renderPracticeCards();
+              renderSscPracticeCards();
+            }
           }
         })
         .catch(function () {});
@@ -3615,8 +3643,10 @@
   function refreshRoleGatedUi() {
     const curUser = detectUser();
     const isAbhi = curUser === 'abhishek';
-    if (!isAbhi) closeAddPaperModal();
+    if (!isAbhi) {
+      closeAddPaperModal();
       closeUniversalAddModal();
+    }
 
     // Update SSC Practice bar header button dynamically
     const sscBar = document.getElementById('sd2SscPracticeBar');
@@ -3841,22 +3871,33 @@
 
   function observeLoginUnlock() {
     if (typeof MutationObserver !== 'function') return;
-    const targets = [document.body, document.getElementById('loginScreen'), document.getElementById('appShell')].filter(Boolean);
+    const targets = [document.getElementById('loginScreen'), document.getElementById('appShell')].filter(Boolean);
+    if (!targets.length) return;
+    let obsTimer = null;
+    let lastLoginHidden = (function () {
+      const ls = document.getElementById('loginScreen');
+      return !!(ls && ls.classList.contains('hidden'));
+    })();
     const mo = new MutationObserver(function () {
-      const cur = detectUser();
-      if (cur !== lastKnownUser) {
-        refreshRoleGatedUi();
-      } else {
-        // Also refresh when loginScreen hides after unlock
+      if (obsTimer) clearTimeout(obsTimer);
+      obsTimer = setTimeout(function () {
+        const cur = detectUser();
         const ls = document.getElementById('loginScreen');
-        if (ls && ls.classList.contains('hidden')) {
-          autoLinkOnDialerUnlock();
-          indexCatalogVideos();
+        const loginHidden = !!(ls && ls.classList.contains('hidden'));
+        if (cur !== lastKnownUser) {
+          lastLoginHidden = loginHidden;
           refreshRoleGatedUi();
-        } else {
-          applyPermanentProfileLock();
+        } else if (loginHidden !== lastLoginHidden) {
+          lastLoginHidden = loginHidden;
+          if (loginHidden) {
+            autoLinkOnDialerUnlock();
+            indexCatalogVideos(true);
+            refreshRoleGatedUi();
+          } else {
+            applyPermanentProfileLock();
+          }
         }
-      }
+      }, 120);
     });
     targets.forEach(function (t) {
       mo.observe(t, { attributes: true, attributeFilter: ['class'] });
@@ -3946,13 +3987,20 @@
     return merged;
   }
 
+  let lastServerContentSig = '';
   function loadServerContent() {
     if (!navigator.onLine) return;
     apiFetch('/v2/content', 'GET')
       .then(function (r) {
         if (r && r.ok && Array.isArray(r.items)) {
-          serverContentItems = r.items;
-          renderAllAddedContent();
+          let sig = '';
+          try { sig = JSON.stringify(r.items); } catch (_) { sig = String(Date.now()); }
+          if (sig !== lastServerContentSig) {
+            lastServerContentSig = sig;
+            serverContentItems = r.items;
+            indexCatalogVideos(true);
+            renderAllAddedContent();
+          }
         }
       })
       .catch(function () {});
@@ -4661,7 +4709,7 @@
         return;
       }
       btn.disabled = true;
-      btn.textContent = 'Updating...';
+      btn.textContent = 'Downloading...';
       bar.style.width = '8%';
       try {
         const staged = [];
@@ -4670,8 +4718,15 @@
           const fname = entries[i];
           const spec = manifest.files[fname];
           if (!spec || !spec.url) continue;
-          const resp = await fetch(spec.url, { cache: 'no-store' });
-          if (!resp.ok) throw new Error('HTTP');
+          const ac = typeof AbortController === 'function' ? new AbortController() : null;
+          const tid = ac ? setTimeout(function () { try { ac.abort(); } catch (_) {} }, 25000) : null;
+          let resp;
+          try {
+            resp = await fetch(spec.url, ac ? { cache: 'no-store', signal: ac.signal } : { cache: 'no-store' });
+          } finally {
+            if (tid) clearTimeout(tid);
+          }
+          if (!resp || !resp.ok) throw new Error('HTTP');
           const buf = await resp.arrayBuffer();
           if (spec.sha256) {
             const actual = await sha256Hex(buf);
@@ -4685,14 +4740,31 @@
           const cleanResp = new Response(buf, { status: 200, headers: { 'Content-Type': ctype } });
           staged.push([new Request('./' + fname.replace(/^\/+/, '')), cleanResp]);
           done++;
-          bar.style.width = Math.max(10, Math.round((done / entries.length) * 100)) + '%';
+          bar.style.width = Math.max(12, Math.round(10 + (done / entries.length) * 75)) + '%';
         }
+        btn.textContent = 'Applying...';
+        bar.style.width = '90%';
         const cache = await caches.open(OTA_CACHE_NAME);
         await cache.put('./__sd2_pending', new Response('new'));
         for (const pair of staged) await cache.put(pair[0], pair[1]);
         localStorage.setItem(OTA_VER_KEY, String(manifest.bundleVersion));
+        try { localStorage.removeItem('sd2_ota_bad_ver'); } catch (_) {}
         bar.style.width = '100%';
-        setTimeout(function () { location.reload(); }, 350);
+        btn.textContent = 'Restarting...';
+        const hardReload = function () {
+          try {
+            window.location.replace(window.location.pathname + '?_ota=' + encodeURIComponent(String(manifest.bundleVersion)));
+          } catch (_) {
+            try { location.reload(); } catch (__) {}
+          }
+        };
+        setTimeout(function () { try { location.reload(); } catch (_) { hardReload(); } }, 350);
+        setTimeout(hardReload, 1500);
+        setTimeout(function () {
+          btn.disabled = false;
+          btn.textContent = 'Tap to Restart';
+          btn.onclick = hardReload;
+        }, 2600);
       } catch (_) {
         btn.disabled = false;
         btn.textContent = 'Retry';
@@ -5492,10 +5564,10 @@
 
     sendPresenceHeartbeat();
     fetchSharedSummary();
-    setInterval(sendPresenceHeartbeat, 45000);
-    setInterval(flushAllSync, 20000);
+    setInterval(function () { if (!document.hidden) sendPresenceHeartbeat(); }, 45000);
+    setInterval(function () { if (!document.hidden) flushAllSync(); }, 25000);
     migrateOldPhoneItems().catch(function () {}).then(flushOutbox);
-    setInterval(flushOutbox, 60000);
+    setInterval(function () { if (!document.hidden && !isFullscreen) flushOutbox(); }, 60000);
     window.addEventListener('online', flushOutbox);
     setInterval(function () { if (!isFullscreen && !document.hidden) loadServerContent(); }, 60000);
     setInterval(function () { if (!isFullscreen && !document.hidden) loadPracticeData(); }, 60000);

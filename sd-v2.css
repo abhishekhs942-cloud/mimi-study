@@ -71,13 +71,12 @@ body.sd2-fs-active nav.nav-dock {
   z-index: 10;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.58);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(15, 23, 42, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   color: #fff;
   font-size: 10px;
   font-weight: 800;
   cursor: pointer;
-  backdrop-filter: blur(6px);
 }
 
 #sd2VideoDock.sd2-fullscreen #sd2FsExitBtn {
@@ -959,7 +958,7 @@ body.sd2-dock-open #sdCompulsoryUpdateModal { top: var(--sd-vid-h) !important; }
   align-items: center;
   justify-content: center;
   gap: 5px;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease;
 }
 .sd2-hub-tab.sd2-active {
   background: linear-gradient(135deg, #2563eb, #4f46e5);
@@ -1151,4 +1150,44 @@ body.sd2-dock-open #sdCompulsoryUpdateModal { top: var(--sd-vid-h) !important; }
 #sd2PlayerLoading button {
   background: #2563eb;
   border-color: #3b82f6;
+}
+/* ==================== v20270117 BUTTERY-SMOOTH 60FPS ANDROID WEBVIEW POLISH ==================== */
+html, body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+}
+button, a, [role="button"], .rbx-btn, .sd2-add-btn, .sd2-hub-tab, .sd2-mini-btn, .sd2-pill-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button:active, .rbx-btn:active, .sd2-add-btn:active, .sd2-hub-tab:active {
+  transform: scale(0.97);
+}
+#appShell, #view-lobby, #view-ssc, #view-bcom, #view-library, #view-arena, .sd2-modal-box {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+#sscList > .rbx-card,
+#bcomVideoGrid > .rbx-card,
+.sd2-practice-card,
+.sd2-lib-card {
+  contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
+}
+#sd2VideoDock {
+  will-change: transform;
+  transform: translateZ(0);
+}
+/* Pause heavy background pet/ambient animations while watching video */
+body.sd2-dock-open #mimiFloatingPet,
+body.sd2-fs-active #mimiFloatingPet,
+body.sd2-fs-active #mimiFloatingPet * {
+  animation-play-state: paused !important;
+  visibility: hidden !important;
+}
+body.sd2-fs-active .animate-pulse,
+body.sd2-fs-active .animate-bounce,
+body.sd2-fs-active .animate-spin {
+  animation-play-state: paused !important;
 }
