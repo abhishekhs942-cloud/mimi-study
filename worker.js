@@ -47,13 +47,93 @@ const textDecoder = new TextDecoder();
 let oauthCache = { token: null, expiresAtMs: 0 };
 let jwksCache = { keys: null, expiresAtMs: 0 };
 
+
+// ==================== PHASE 1: /player WRAPPER (FIXES ERROR 153) ====================
+const VID_RE = /^[\w-]{11}$/;
+const LIST_RE = /^[\w-]{12,64}$/;
+
+function playerPage(url) {
+  const v = url.searchParams.get("v") || "";
+  const list = url.searchParams.get("list") || "";
+  if (!VID_RE.test(v) && !LIST_RE.test(list)) {
+    return new Response("Bad id", { status: 400 });
+  }
+  const opts = VID_RE.test(v) ? { videoId: v } : {};
+  const vars = { controls: 1, playsinline: 1, origin: url.origin };
+  if (!opts.videoId) {
+    Object.assign(vars, { listType: "playlist", list });
+  }
+  const html = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body,#p{margin:0;width:100%;height:100%;background:#000;overflow:hidden}</style><div id="p"></div>
+<script>
+const APP = "https://localhost";
+const send = m => parent.postMessage(Object.assign({ sd: 1 }, m), APP);
+let p;
+function onYouTubeIframeAPIReady() {
+  p = new YT.Player("p", Object.assign(${JSON.stringify(opts)}, {
+    width: "100%", height: "100%", playerVars: ${JSON.stringify(vars)},
+    events: {
+      onReady: () => setInterval(tick, 1000),
+      onError: e => send({ type: "error", code: e.data })
+    }
+  }));
+}
+function tick() {
+  if (!p || !p.getPlayerState) return;
+  const d = (p.getVideoData && p.getVideoData()) || {};
+  send({
+    type: "tick",
+    state: p.getPlayerState(),
+    t: p.getCurrentTime ? p.getCurrentTime() : 0,
+    d: p.getDuration ? p.getDuration() : 0,
+    rate: p.getPlaybackRate ? p.getPlaybackRate() : 1,
+    vid: d.video_id || ""
+  });
+}
+addEventListener("message", e => {
+  if (e.origin === APP && e.data === "sd-pause" && p && p.pauseVideo) {
+    p.pauseVideo();
+  }
+});
+</script><script src="https://www.youtube.com/iframe_api"></script>`;
+  return new Response(html, {
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+// ==================== PHASE 3: IST DATE & VALIDATION HELPERS ====================
+const SD2_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const SD2_ID_RE = /^[\w-]{1,64}$/;
+const SD2_KINDS = new Set(["tab", "lecture", "note", "pyq", "pdf"]);
+
+function getIstDateStr(offsetDays = 0) {
+  const istMs = Date.now() + 19800000 + offsetDays * 86400000;
+  const d = new Date(istMs);
+  return d.toISOString().slice(0, 10);
+}
+
+function getLastNDatesIst(n) {
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(getIstDateStr(-i));
+  return out;
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
 
-    const pathname = new URL(req.url).pathname.replace(/\/+$/, "") || "/";
+    const url = new URL(req.url);
+    const pathname = url.pathname.replace(/\/+$/, "") || "/";
+
+    if (pathname === "/player" && req.method === "GET") {
+      return playerPage(new URL(req.url));
+    }
 
     try {
       if (pathname === "/health" && req.method === "GET") {
@@ -77,28 +157,296 @@ export default {
       }
 
       const serviceAccount = parseServiceAccount(env);
-      const user = await authenticateRequest(req, serviceAccount.project_id);
+      const user = await authenticateRequest(req, serviceAccount.project_id, env);
       if (!ALLOWED_UIDS.has(user.uid)) {
         return jsonResponse({ error: "Unauthorized" }, 403);
       }
 
       const peerUid = PARTNER_UID[user.uid];
+      user.partnerUid = peerUid;
       const googleAccessToken = await getGoogleAccessToken(serviceAccount);
       const now = Date.now();
 
       if (pathname === "/partner/link" && req.method === "POST") {
+        const existing = (await rtdbRequest(googleAccessToken, "/partner/link", "GET")) || {};
+        if (existing.locked) {
+          return jsonResponse({ ok: true, linked: true, locked: true, link: existing });
+        }
         const body = await readJsonBody(req);
         const code = String(body.code || "").toLowerCase().replace(/\s+/g, "");
-        if (code !== "iloveyou") {
-          return jsonResponse({ error: "Wrong partner code. Enter Iloveyou." }, 403);
+        const isAutoUnlock = body.auto === true;
+        if (!isAutoUnlock && code !== "iloveyou") {
+          return jsonResponse({ error: "Invalid link request" }, 403);
         }
+        const byUsers = Object.assign({}, existing.linkedByUsers || {});
+        byUsers[user.uid] = now;
+        const bothLinked = Boolean(byUsers[user.uid] && byUsers[user.partnerUid]);
         const linkData = {
           linked: true,
-          linkedAtMs: now,
+          locked: bothLinked,
+          linkedAtMs: existing.linkedAtMs || now,
           linkedBy: DISPLAY_NAME[user.uid],
+          linkedByUsers: byUsers,
         };
         await rtdbRequest(googleAccessToken, "/partner/link", "PUT", linkData);
-        return jsonResponse({ ok: true, linked: true, link: linkData });
+        return jsonResponse({ ok: true, linked: true, locked: bothLinked, link: linkData });
+      }
+
+
+      // ==================== PHASE 3: /v2/presence, /v2/events, /v2/watch, /v2/summary ====================
+      if (pathname === "/v2/presence" && req.method === "POST") {
+        const body = await readJsonBody(req);
+        const tab = String(body.tab || "Lobby").slice(0, 48);
+        const rec = { lastSeenMs: now, tab };
+        await rtdbRequest(googleAccessToken, `/v2/presence/${user.uid}`, "PUT", rec);
+        const partnerData = await rtdbRequest(googleAccessToken, `/v2/presence/${user.partnerUid}`, "GET");
+        return jsonResponse({
+          ok: true,
+          serverTimeMs: now,
+          me: rec,
+          partner: partnerData || null,
+        });
+      }
+
+      if (pathname === "/v2/presence" && req.method === "GET") {
+        const [meData, partnerData] = await Promise.all([
+          rtdbRequest(googleAccessToken, `/v2/presence/${user.uid}`, "GET"),
+          rtdbRequest(googleAccessToken, `/v2/presence/${user.partnerUid}`, "GET"),
+        ]);
+        return jsonResponse({
+          ok: true,
+          serverTimeMs: now,
+          me: meData || null,
+          partner: partnerData || null,
+        });
+      }
+
+      if (pathname === "/v2/events" && req.method === "POST") {
+        const body = await readJsonBody(req);
+        const list = Array.isArray(body.events) ? body.events.slice(0, 40) : [body];
+        let saved = 0;
+        for (const item of list) {
+          const date = SD2_DATE_RE.test(String(item.date || "")) ? String(item.date) : getIstDateStr(0);
+          const eventId = String(item.eventId || "").trim();
+          const kind = String(item.kind || "").trim().toLowerCase();
+          if (!SD2_ID_RE.test(eventId) || !SD2_KINDS.has(kind)) continue;
+          const payload = {
+            atMs: Math.min(now + 60000, Math.max(0, Number(item.atMs) || now)),
+            kind,
+            tab: String(item.tab || "").slice(0, 48),
+            title: String(item.title || "").slice(0, 140),
+          };
+          await rtdbRequest(googleAccessToken, `/v2/events/${user.uid}/${date}/${eventId}`, "PUT", payload);
+          saved++;
+        }
+        return jsonResponse({ ok: true, saved, serverTimeMs: now });
+      }
+
+      if (pathname === "/v2/watch" && req.method === "POST") {
+        const body = await readJsonBody(req);
+        const list = Array.isArray(body.items) ? body.items.slice(0, 30) : [body];
+        let saved = 0;
+        for (const item of list) {
+          const date = SD2_DATE_RE.test(String(item.date || "")) ? String(item.date) : getIstDateStr(0);
+          const videoId = String(item.videoId || "").trim();
+          if (!SD2_ID_RE.test(videoId)) continue;
+          const existing = (await rtdbRequest(googleAccessToken, `/v2/watch/${user.uid}/${date}/${videoId}`, "GET")) || {};
+          const realSec = Math.max(Number(existing.realSec) || 0, Math.max(0, Math.round(Number(item.realSec) || 0)));
+          const coveredSec = Math.max(Number(existing.coveredSec) || 0, Math.max(0, Math.round(Number(item.coveredSec) || 0)));
+          const coveragePct = Math.min(100, Math.max(Number(existing.coveragePct) || 0, Math.max(0, Math.round(Number(item.coveragePct) || 0))));
+          const title = String(item.title || existing.title || videoId).slice(0, 140);
+          const payload = { title, realSec, coveredSec, coveragePct, updatedMs: now };
+          await rtdbRequest(googleAccessToken, `/v2/watch/${user.uid}/${date}/${videoId}`, "PUT", payload);
+          saved++;
+        }
+        return jsonResponse({ ok: true, saved, serverTimeMs: now });
+      }
+
+
+      if (pathname === "/v2/ota/manifest" && req.method === "GET") {
+        const reqChan = (url.searchParams.get("channel") || "prod").toLowerCase();
+        // Riya is always locked to prod channel so test builds can never touch her phone
+        const channel = (DISPLAY_NAME[user.uid] === "Abhishek" && reqChan === "test") ? "test" : "prod";
+        const manifest = await rtdbRequest(googleAccessToken, `/v2/ota/channels/${channel}`, "GET");
+        return jsonResponse({
+          ok: true,
+          serverTimeMs: now,
+          channel,
+          manifest: manifest && typeof manifest === "object" ? manifest : { bundleVersion: 0, notes: "", files: {} },
+        });
+      }
+
+      if (pathname === "/v2/ota/publish" && req.method === "POST") {
+        if (DISPLAY_NAME[user.uid] !== "Abhishek") {
+          return jsonResponse({ error: "Only Abhishek can publish OTA updates" }, 403);
+        }
+        const body = await readJsonBody(req);
+        const channel = body.channel === "prod" ? "prod" : "test";
+        const bundleVersion = Math.max(1, Math.round(Number(body.bundleVersion) || 0));
+        const files = body.files && typeof body.files === "object" ? body.files : {};
+        const manifest = {
+          bundleVersion,
+          notes: String(body.notes || "").slice(0, 300),
+          files,
+          publishedBy: "Abhishek",
+          updatedAtMs: now,
+        };
+        await rtdbRequest(googleAccessToken, `/v2/ota/channels/${channel}`, "PUT", manifest);
+        return jsonResponse({ ok: true, serverTimeMs: now, channel, manifest });
+      }
+
+      // Phone files: body is a JSON string of base64, passed to RTDB unchanged.
+      if (pathname === "/v2/file" && (req.method === "POST" || req.method === "GET")) {
+        const fid = url.searchParams.get("id") || "";
+        if (!SD2_ID_RE.test(fid)) return jsonResponse({ error: "Bad file id" }, 400);
+        if (req.method === "GET") {
+          const data = await rtdbRequest(googleAccessToken, `/v2/files/${fid}`, "GET");
+          if (typeof data !== "string") return jsonResponse({ error: "File not found" }, 404);
+          return jsonResponse({ ok: true, data });
+        }
+        if (DISPLAY_NAME[user.uid] !== "Abhishek") return jsonResponse({ error: "Only Abhishek can add files" }, 403);
+        const data = await readJsonBody(req);
+        if (typeof data !== "string" || !data || data.length > 9500000) return jsonResponse({ error: "Bad or too large file" }, 413);
+        await rtdbRequest(googleAccessToken, `/v2/files/${fid}`, "PUT", data);
+        return jsonResponse({ ok: true });
+      }
+
+      if (pathname === "/v2/content" && req.method === "GET") {
+        const raw = await rtdbRequest(googleAccessToken, "/v2/content", "GET");
+        const items = raw && typeof raw === "object" ? Object.values(raw).filter(Boolean) : [];
+        items.sort((a, b) => {
+          const sa = Number(a.seq) || 9999, sb = Number(b.seq) || 9999;
+          if (sa !== sb) return sa - sb;
+          return String(a.title || "").localeCompare(String(b.title || ""), undefined, { sensitivity: "base", numeric: true });
+        });
+        return jsonResponse({ ok: true, serverTimeMs: now, items });
+      }
+
+      if (pathname === "/v2/content" && req.method === "POST") {
+        if (DISPLAY_NAME[user.uid] !== "Abhishek") {
+          return jsonResponse({ error: "Only Abhishek can add lectures or study files" }, 403);
+        }
+        const body = await readJsonBody(req);
+        const id = sanitizeKey(body.id || `c_${now}_${Math.random().toString(36).slice(2, 6)}`);
+        const area = ["lecture", "syllabus", "pyq", "practice", "notes", "formula"].includes(String(body.area)) ? String(body.area) : "practice";
+        const track = body.track === "ssc" ? "ssc" : "bcom";
+        const item = {
+          id,
+          area,
+          track,
+          subject: String(body.subject || "").slice(0, 60),
+          unit: String(body.unit || "").slice(0, 40),
+          seq: Math.max(0, Math.min(9999, Math.round(Number(body.seq) || 0))),
+          year: String(body.year || "").slice(0, 10),
+          kind: body.kind === "solution" ? "solution" : "paper",
+          channel: String(body.channel || "").slice(0, 60),
+          details: String(body.details || "").slice(0, 120),
+          title: String(body.title || "").slice(0, 160),
+          url: String(body.url || "").slice(0, 600),
+          paperUrl: String(body.paperUrl || "").slice(0, 600),
+          solutionUrl: String(body.solutionUrl || "").slice(0, 600),
+          source: body.source === "phone" ? "phone" : "drive",
+          addedAtMs: now,
+        };
+        if (!item.title) return jsonResponse({ error: "Missing title" }, 400);
+        await rtdbRequest(googleAccessToken, `/v2/content/${id}`, "PUT", item);
+        return jsonResponse({ ok: true, serverTimeMs: now, item });
+      }
+
+      if (pathname === "/v2/practice" && req.method === "GET") {
+        const data = (await rtdbRequest(googleAccessToken, "/v2/practice", "GET")) || {};
+        const list = Object.keys(data).map(k => Object.assign({ id: k }, data[k])).filter(x => x && x.title);
+        list.sort((a, b) => String(a.title || "").localeCompare(String(b.title || "")));
+        return jsonResponse({ ok: true, papers: list, serverTimeMs: now });
+      }
+
+      if (pathname === "/v2/practice" && req.method === "POST") {
+        if (DISPLAY_NAME[user.uid] !== "Abhishek") {
+          return jsonResponse({ error: "Only Abhishek can add practice papers or solutions." }, 403);
+        }
+        const body = await readJsonBody(req);
+        const id = SD2_ID_RE.test(String(body.id || "")) ? String(body.id) : ("pp_" + now);
+        const title = String(body.title || "").trim().slice(0, 160);
+        if (!title) return jsonResponse({ error: "Title is required." }, 400);
+        const item = {
+          id,
+          track: String(body.track || "bcom").toLowerCase() === "ssc" ? "ssc" : "bcom",
+          subject: String(body.subject || "General").slice(0, 64),
+          year: String(body.year || "").slice(0, 12),
+          kind: String(body.kind || "paper").toLowerCase() === "solution" ? "solution" : "paper",
+          details: String(body.details || "").slice(0, 120),
+          title,
+          paperUrl: String(body.paperUrl || "").slice(0, 500),
+          solutionUrl: String(body.solutionUrl || "").slice(0, 500),
+          source: body.source === "phone" ? "phone" : "drive",
+          addedBy: "Abhishek",
+          addedAtMs: now,
+        };
+        await rtdbRequest(googleAccessToken, `/v2/practice/${id}`, "PUT", item);
+        return jsonResponse({ ok: true, item, serverTimeMs: now });
+      }
+
+      if (pathname === "/v2/summary" && req.method === "GET") {
+        const days = getLastNDatesIst(7);
+        const cutoffDate = getIstDateStr(-30);
+        const [mePres, partnerPres, meWatchAll, partnerWatchAll, meEventsAll, partnerEventsAll, linkData] = await Promise.all([
+          rtdbRequest(googleAccessToken, `/v2/presence/${user.uid}`, "GET"),
+          rtdbRequest(googleAccessToken, `/v2/presence/${user.partnerUid}`, "GET"),
+          rtdbRequest(googleAccessToken, `/v2/watch/${user.uid}`, "GET"),
+          rtdbRequest(googleAccessToken, `/v2/watch/${user.partnerUid}`, "GET"),
+          rtdbRequest(googleAccessToken, `/v2/events/${user.uid}`, "GET"),
+          rtdbRequest(googleAccessToken, `/v2/events/${user.partnerUid}`, "GET"),
+          rtdbRequest(googleAccessToken, "/partner/link", "GET"),
+        ]);
+
+        // Prune events older than 30 IST days for caller (best-effort)
+        if (meEventsAll && typeof meEventsAll === "object") {
+          const oldDates = Object.keys(meEventsAll).filter(d => SD2_DATE_RE.test(d) && d < cutoffDate);
+          for (const od of oldDates.slice(0, 10)) {
+            await rtdbRequest(googleAccessToken, `/v2/events/${user.uid}/${od}`, "DELETE").catch(() => {});
+          }
+        }
+
+        function pick7(obj) {
+          const out = {};
+          if (!obj || typeof obj !== "object") return out;
+          for (const d of days) {
+            if (obj[d]) out[d] = obj[d];
+          }
+          return out;
+        }
+
+        // Best coverage per video across all dates, for exam progress.
+        function bestOf(all) {
+          const out = {};
+          Object.values(all || {}).forEach(day => Object.entries(day || {}).forEach(([vid, r]) => {
+            if (r && (!out[vid] || (r.coveragePct || 0) > (out[vid].coveragePct || 0))) out[vid] = r;
+          }));
+          return out;
+        }
+
+        return jsonResponse({
+          ok: true,
+          serverTimeMs: now,
+          link: linkData || null,
+          days,
+          me: {
+            uid: user.uid,
+            name: DISPLAY_NAME[user.uid],
+            presence: mePres || null,
+            watch: pick7(meWatchAll),
+            best: bestOf(meWatchAll),
+            events: pick7(meEventsAll),
+          },
+          partner: {
+            uid: user.partnerUid,
+            name: DISPLAY_NAME[user.partnerUid],
+            presence: partnerPres || null,
+            watch: pick7(partnerWatchAll),
+            best: bestOf(partnerWatchAll),
+            events: pick7(partnerEventsAll),
+          },
+        });
       }
 
       if (pathname === "/partner/activity" && req.method === "POST") {
@@ -125,7 +473,7 @@ export default {
           recentLogs: Array.isArray(body.recentLogs) ? body.recentLogs.slice(0, 15) : [],
         };
         await rtdbRequest(googleAccessToken, `/partner/activity/${user.uid}`, "PUT", snapshot);
-        return jsonResponse({ ok: true, serverTimeMs: now });
+        return jsonResponse({ ok: true, authMode: user.authMode || "legacy", serverTimeMs: now });
       }
 
       if (pathname === "/partner/activity" && req.method === "GET") {
@@ -136,6 +484,7 @@ export default {
         ]);
         return jsonResponse({
           ok: true,
+          authMode: user.authMode || "legacy",
           linked: Boolean(linkData && linkData.linked),
           serverTimeMs: now,
           me: meData || null,
@@ -161,6 +510,7 @@ export default {
         const currentCall = await loadActiveOrRingingCall(googleAccessToken, now);
         return jsonResponse({
           ok: true,
+          authMode: user.authMode || "legacy",
           serverTimeMs: now,
           call: decorateCall(currentCall, now),
         });
@@ -494,16 +844,44 @@ function parseServiceAccount(env) {
   return sa;
 }
 
-async function authenticateRequest(req, projectId) {
+// Firebase RTDB keys cannot contain . # $ [ ] /
+function sanitizeKey(v) {
+  return String(v).replace(/[^\w-]/g, "_").slice(0, 64);
+}
+
+function sd2SafeEq(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const max = Math.max(a.length, b.length);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < max; i++) {
+    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  }
+  return diff === 0;
+}
+
+async function authenticateRequest(req, projectId, env) {
   const appUser = (req.headers.get("X-StudyDuo-User") || "").trim().toLowerCase();
   const appKey = (req.headers.get("X-StudyDuo-Key") || "").trim();
-  if (appUser && appKey) {
-    if (appKey !== CONFIG.APP_KEY) throw httpError(403, "Invalid app key");
-    const mappedUid = PLAYER_TO_UID[appUser];
-    if (!mappedUid) throw httpError(403, "Unknown StudyDuo player");
-    return { uid: mappedUid, player: appUser };
+
+  if (appKey) {
+    const tAbh = (env && env.TOKEN_ABHISHEK ? String(env.TOKEN_ABHISHEK) : "").trim();
+    const tRiya = (env && env.TOKEN_RIYA ? String(env.TOKEN_RIYA) : "").trim();
+    if (tAbh && sd2SafeEq(appKey, tAbh)) {
+      return { uid: PLAYER_TO_UID.abhishek, player: "abhishek", authMode: "token" };
+    }
+    if (tRiya && sd2SafeEq(appKey, tRiya)) {
+      return { uid: PLAYER_TO_UID.riya, player: "riya", authMode: "token" };
+    }
+    if (appUser && appKey === CONFIG.APP_KEY) {
+      const mappedUid = PLAYER_TO_UID[appUser];
+      if (!mappedUid) throw httpError(403, "Unknown StudyDuo player");
+      return { uid: mappedUid, player: appUser, authMode: "appkey" };
+    }
+    throw httpError(403, "Invalid app key");
   }
-  return await verifyFirebaseIdToken(req, projectId);
+
+  const fbUser = await verifyFirebaseIdToken(req, projectId);
+  return { uid: fbUser.uid, player: fbUser.player, authMode: "firebase" };
 }
 
 async function verifyFirebaseIdToken(req, projectId) {
@@ -514,6 +892,9 @@ async function verifyFirebaseIdToken(req, projectId) {
   if (parts.length !== 3) throw httpError(401, "Bad token");
 
   const header = JSON.parse(textDecoder.decode(base64UrlToBytes(parts[0])));
+  if (header.alg !== "RSASSA-PKCS1-v1_5" && header.alg !== "RS256") {
+    throw httpError(401, "Bad alg");
+  }
   const payload = JSON.parse(textDecoder.decode(base64UrlToBytes(parts[1])));
   const signature = base64UrlToBytes(parts[2]);
   const nowSec = Math.floor(Date.now() / 1000);
