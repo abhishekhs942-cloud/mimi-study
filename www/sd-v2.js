@@ -375,7 +375,7 @@
     dockEl.innerHTML =
       '<div id="sd2PlayerWrap">' +
       '  <iframe id="sd2PlayerFrame" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>' +
-      '  <button type="button" id="sd2FsExitBtn" aria-label="Exit Fullscreen">✕ Exit</button>' +
+      '  <button type="button" id="sd2FsExitBtn" aria-label="Exit Fullscreen" style="top:8px;left:50%;right:auto;bottom:auto;transform:translateX(-50%);">✕ Exit</button>' +
       '</div>' +
       '<div id="sd2PlayerErr">' +
       '  <span>Embedding disabled; external watching is not tracked</span>' +
@@ -507,7 +507,11 @@
     });
   }
 
-  // Exact edge-to-edge 100% fullscreen landscape (both native landscape & portrait-locked Android WebView)
+  function hasNativeLandscape() {
+    return !!(window.StudyDuoNative && typeof window.StudyDuoNative.setLandscape === 'function');
+  }
+
+  // Exact edge-to-edge 100% fullscreen landscape (native hardware rotation on APK; CSS 90deg fallback on portrait-locked browsers)
   function syncLandscapeRotation() {
     if (!dockEl) return;
     if (!isFullscreen) {
@@ -517,6 +521,11 @@
       return;
     }
     document.body.classList.add('sd2-fs-active');
+    if (hasNativeLandscape()) {
+      dockEl.classList.remove('sd2-landscape-rot');
+      clearFullscreenInlineStyles();
+      return;
+    }
     const vw = window.innerWidth || document.documentElement.clientWidth || 360;
     const vh = window.innerHeight || document.documentElement.clientHeight || 640;
     const isPortrait = vh > vw;
@@ -583,29 +592,34 @@
 
   function enterLandscapeFullscreen() {
     if (!isDockOpen || !dockEl) return;
-    // On native APK, request native fullscreen on the player iframe first so YouTube
-    // shows its full Settings/CC/Quality controls identically to YouTube's own button.
-    if (window.StudyDuoNative && typeof window.StudyDuoNative.setLandscape === 'function') {
+    isFullscreen = true;
+    dockEl.classList.add('sd2-fullscreen');
+    dockEl.classList.remove('sd2-landscape-rot');
+    clearFullscreenInlineStyles();
+    document.body.classList.add('sd2-fs-active');
+    if (fullBtnEl) fullBtnEl.textContent = '⤢ Exit';
+    // On native APK, rotate hardware screen to landscape and request fullscreen on the player iframe
+    // without calling syncLandscapeRotation's portrait exitFullscreen() killer.
+    if (hasNativeLandscape()) {
+      nativeFsEntered = true;
       try {
         window.StudyDuoNative.setLandscape(true);
         const target = frameEl || dockEl;
         if (target && target.requestFullscreen) {
-          target.requestFullscreen().catch(function () {});
+          target.requestFullscreen().catch(function () { nativeFsEntered = false; });
         } else if (target && target.webkitRequestFullscreen) {
           target.webkitRequestFullscreen();
+        } else {
+          nativeFsEntered = false;
         }
-      } catch (_) {}
+      } catch (_) {
+        nativeFsEntered = false;
+      }
+      return;
     }
-    isFullscreen = true;
     nativeFsEntered = false;
-    dockEl.classList.add('sd2-fullscreen');
-    document.body.classList.add('sd2-fs-active');
-    if (fullBtnEl) fullBtnEl.textContent = '⤢ Exit';
     syncLandscapeRotation();
     try {
-      if (window.StudyDuoNative && typeof window.StudyDuoNative.setLandscape === 'function') {
-        setTimeout(syncLandscapeRotation, 180);
-      }
       const capSO = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ScreenOrientation;
       if (capSO && typeof capSO.lock === 'function') {
         capSO.lock({ orientation: 'landscape' })
@@ -648,12 +662,14 @@
         if (!stillFs) return;
         const vw = window.innerWidth || document.documentElement.clientWidth || 360;
         const vh = window.innerHeight || document.documentElement.clientHeight || 640;
-        if (vh > vw) {
+        if (!hasNativeLandscape() && vh > vw) {
           nativeFsEntered = false;
           enterLandscapeFullscreen();
         } else {
           isFullscreen = true;
           dockEl.classList.add('sd2-fullscreen');
+          dockEl.classList.remove('sd2-landscape-rot');
+          clearFullscreenInlineStyles();
           document.body.classList.add('sd2-fs-active');
         }
       }, 150);
