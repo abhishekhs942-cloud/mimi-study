@@ -563,6 +563,9 @@
       } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
         document.webkitExitFullscreen();
       }
+      if (window.StudyDuoNative && typeof window.StudyDuoNative.setLandscape === 'function') {
+        window.StudyDuoNative.setLandscape(false);
+      }
       const capSO = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ScreenOrientation;
       if (capSO && typeof capSO.unlock === 'function') {
         capSO.unlock().catch(function () {});
@@ -587,6 +590,10 @@
     if (fullBtnEl) fullBtnEl.textContent = '⤢ Exit';
     syncLandscapeRotation();
     try {
+      if (window.StudyDuoNative && typeof window.StudyDuoNative.setLandscape === 'function') {
+        window.StudyDuoNative.setLandscape(true);
+        setTimeout(syncLandscapeRotation, 180);
+      }
       const capSO = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ScreenOrientation;
       if (capSO && typeof capSO.lock === 'function') {
         capSO.lock({ orientation: 'landscape' })
